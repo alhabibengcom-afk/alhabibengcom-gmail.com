@@ -35,3 +35,4 @@ h2:first-child{margin-top:2mm}
 .t thead{display:table-header-group}.t tr{page-break-inside:avoid}
 .flow{min-height:auto}
 footer{position:absolute;bottom:8mm;inset-inline:16mm;display:flex;justify-content:space-between;font-size:7pt;color:#8a979b;border-top:.3mm solid #e3eaec;padding-top:2.5mm}
+.internal{position:absolute;top:14mm;inset-inline-start:16mm;background:#c0392b;color:#fff;font-size:7.5pt;font-weight:700;padding:1.6mm 4mm;border-radius:1.5mm}

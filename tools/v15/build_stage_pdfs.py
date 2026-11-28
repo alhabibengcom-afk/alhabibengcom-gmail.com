@@ -2,9 +2,12 @@
 # Same structure and wording as the originals; areas = gross; totals recomputed. Usage: build_stage_pdfs.py <site.js> <out dir>
 import json, sys, html
 SITE, OUT = sys.argv[1:3]
+NET = len(sys.argv) > 3 and sys.argv[3] == 'net'  # net mode: areas inside unit walls, for MEP load calculations (internal)
 s = open(SITE, encoding='utf-8').read()
 U, _ = json.JSONDecoder().raw_decode(s[s.index('const UNITS=') + len('const UNITS='):])
-G = {u['id']: u['area'] for u in U}
+G = {u['id']: (u['net'] if NET else u['area']) for u in U}
+LAB = 'صافية' if NET else 'إجمالية'
+HYPER = '4,166.50' if NET else '5,562.28'
 fmt = lambda x: f'{x:,.2f}'
 COL = {'مطاعم وكافيهات': '#1f7a6b', 'شوروم': '#4f86c6', 'بنوك وخدمات مالية': '#8fa6c8', 'أزياء': '#e57a8a', 'فود كورت': '#d9a53a',
        'اتصالات': '#20a9b8', 'تجزئة': '#303090', 'ترفيه': '#b050a0', 'إكسسوارات': '#f05a28', 'لايف ستايل': '#3d5a9e', 'صالون وبيوتي': '#c06aa0',
@@ -12,7 +15,8 @@ COL = {'مطاعم وكافيهات': '#1f7a6b', 'شوروم': '#4f86c6', 'بن�
 FLOOR = {'G': 'الأرضي', 'F': 'الأول', 'S': 'التاني', 'B': 'البدروم'}
 DATES = [('المرحلة الأولى', '30/6/2027'), ('المرحلة الثانية', '31/12/2027'), ('المرحلة الثالثة', '30/6/2028')]
 TERR = [('G06', 111.71), ('G08', 65.36), ('G09', 66.22), ('G11', 68.21), ('G39', 108.08), ('G40', 126.56), ('G41', 82.72)]
-GROSS_NOTE = 'كل المساحات المذكورة مساحات إجمالية (Gross) بالمتر المربع، وهي المساحة المحمّلة اللي بيتحسب عليها الإيجار.'
+GROSS_NOTE = ('كل المساحات المذكورة مساحات صافية (Net) داخل حدود الوحدة بالمتر المربع، للاستخدام في حساب أحمال الكهرباء والتكييف. الإيجار بيتحسب على المساحة الإجمالية المحمّلة.' if NET else
+              'كل المساحات المذكورة مساحات إجمالية (Gross) بالمتر المربع، وهي المساحة المحمّلة اللي بيتحسب عليها الإيجار.')
 
 STAGES = [
  dict(no=1, name='المرحلة الأولى', file='Happiness_Plaza_Stage1_Leasing',
@@ -44,10 +48,10 @@ STAGES = [
       same=[('باقي وحدات المرحلة','67 وحدة','وحدات مملوكة للغير أو معروضة للبيع – بتفتح في نفس الميعاد'),('صالون وبيوتي','F45','وحدة مملوكة جنب F46')],
       notes=[GROSS_NOTE, 'الوحدات المضمومة بتتعرض كوحدة واحدة بكودها.', 'تحديد نشاط كل وحدة ملزم حسب الزوننج المعتمد للمول.']),
  dict(no=3, name='المرحلة الثالثة', file='Happiness_Plaza_Stage3_Leasing',
-      desc='دور البدروم مع افتتاح الحبيب ماركت (هايبر ماركت 5,562.28 م²): وحدات قدام مدخل الهايبر مباشرة، وأعلى كثافة زيارات يومية في المول.',
+      desc='دور البدروم مع افتتاح الحبيب ماركت (هايبر ماركت ' + HYPER + ' م²): وحدات قدام مدخل الهايبر مباشرة، وأعلى كثافة زيارات يومية في المول.',
       handover=('1/1/2028', '30/6/2028'), deadline='مارس 2028', terraces=False,
       units=[('B02','إكسسوارات','قدام مدخل الهايبر'),('B03','موبايلات','قدام مدخل الهايبر'),('B04','كيدز إريا / حضانة','جنب منطقة التزلج')],
-      same=[('الحبيب ماركت – هايبر ماركت','B01','5,562.28 م² – تشغيل الحبيب ومُحرّك الحركة الرئيسي للدور'),('مسجد + منطقة تزلج','B05','خدمات للزوار في نفس الدور'),('جراج على مستويين','البدروم','مباشر على الدور')],
+      same=[('الحبيب ماركت – هايبر ماركت','B01',HYPER + ' م²' + (' صافي' if NET else '') + ' – تشغيل الحبيب ومُحرّك الحركة الرئيسي للدور'),('مسجد + منطقة تزلج','B05','خدمات للزوار في نفس الدور'),('جراج على مستويين','البدروم','مباشر على الدور')],
       notes=[GROSS_NOTE, 'الوحدات المضمومة بتتعرض كوحدة واحدة بكودها.', 'تحديد نشاط كل وحدة ملزم حسب الزوننج المعتمد للمول.']),
 ]
 CSS = open(OUT + '/stage.css', encoding='utf-8').read()
@@ -68,7 +72,7 @@ for st in STAGES:
     for c, act, note, a in rows: floors.setdefault(c[0], [0, 0.0]); floors[c[0]][0] += 1; floors[c[0]][1] += a
     forder = [f for f in 'BGFS' if f in floors]
     terr = sum(a for _, a in TERR) if st['terraces'] else 0
-    stats = [(str(n), 'وحدة متاحة'), (fmt(total), 'م² مساحة إجمالية')] + ([(fmt(terr), 'م² تراسات خارجية')] if terr else [])
+    stats = [(str(n), 'وحدة متاحة'), (fmt(total), 'م² مساحة ' + LAB)] + ([(fmt(terr), 'م² تراسات خارجية')] if terr else [])
     h0, h1 = st['handover']; op = DATES[st['no'] - 1][1]; nn = f'0{st["no"]}'
     head = lambda: f'<header><span>هابينس بلازا · {st["name"]}</span><span class="en">HAPPINESS PLAZA · STAGE {nn}</span></header>'
     foot = lambda p: f'<footer><span>Happiness Plaza · {st["name"]} · بيان وحدات للإيجار</span><span>الحبيب للتنمية والاستثمار · صفحة {p}</span></footer>'
@@ -79,7 +83,7 @@ for st in STAGES:
              '<div class="cfoot"><span>الحبيب للتنمية والاستثمار · المالك والمطوّر</span><span>نوفمبر 2026</span></div></section>')
     tl = ''.join(f'<div class="{"on" if i == st["no"] - 1 else ""}"><b>{a}</b><span>افتتاح {d}</span></div>' for i, (a, d) in enumerate(DATES))
     ov = (f'<section class="pg">{head()}<div class="body"><h2>نظرة عامة</h2><p class="box">{st["desc"]}</p>'
-          '<div class="stats">' + ''.join(f'<div><b>{a}</b><span>{b}</span></div>' for a, b in [(str(n), 'وحدة متاحة للإيجار'), (fmt(total), 'م² مساحة إجمالية')]
+          '<div class="stats">' + ''.join(f'<div><b>{a}</b><span>{b}</span></div>' for a, b in [(str(n), 'وحدة متاحة للإيجار'), (fmt(total), 'م² مساحة ' + LAB)]
                                           + ([(fmt(terr), 'م² تراسات خارجية (7)')] if terr else []) + [(str(len(acts)), 'نشاط تجاري')]) + '</div>'
           f'<h2>الجدول الزمني للمشروع</h2><div class="tl">{tl}</div>'
           f'<h2>توزيع الأنشطة</h2>{bars(acts)}'
@@ -92,7 +96,7 @@ for st in STAGES:
         trs += ''.join(f'<tr><td class="c">{c}</td><td><i style="background:{COL.get(act, "#1f5f6b")}"></i>{html.escape(act)}</td><td class="n">{fmt(a)}</td><td class="m">{html.escape(note)}</td></tr>'
                        for c, act, note, a in rows if c[0] == f)
     trs += f'<tr class="tot"><td colspan="2">الإجمالي ({n} وحدة)</td><td class="n">{fmt(total)}</td><td></td></tr>'
-    tbl = f'<h2>بيان الوحدات المتاحة للإيجار</h2><table class="t"><thead><tr><th>الوحدة</th><th>النشاط</th><th>المساحة<br>الإجمالية م²</th><th>ملاحظات</th></tr></thead><tbody>{trs}</tbody></table>'
+    tbl = f'<h2>بيان الوحدات المتاحة للإيجار</h2><table class="t"><thead><tr><th>الوحدة</th><th>النشاط</th><th>المساحة<br>{LAB} م²</th><th>ملاحظات</th></tr></thead><tbody>{trs}</tbody></table>'
     extra = ''
     if st['terraces']:
         extra += ('<h2>التراسات الخارجية على البلازا</h2><table class="t s"><thead><tr><th>الكود</th><th>الوصف</th><th>المساحة م²</th></tr></thead><tbody>'
@@ -103,5 +107,8 @@ for st in STAGES:
     extra += '<div class="note"><b>ملاحظات الطرح</b><ul>' + ''.join(f'<li>{x}</li>' for x in st['notes']) + '<li>أسعار الإيجار وشروط التعاقد تتعتمد من الحبيب للتنمية والاستثمار قبل أي عرض نهائي، والتوافر النهائي والحجز من خلال إدارة التأجير.</li></ul></div>'
     lst = f'<section class="pg flow">{head()}<div class="body">{tbl}{extra}</div></section>'
     doc = f'<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>{st["file"]}</title><style>{CSS}</style></head><body>{cover}{ov}{lst}</body></html>'
+    if NET:
+        doc = doc.replace('<p class="stage">', '<p class="internal">نسخة داخلية للمكتب الفني · مساحات صافية لحساب أحمال الكهرباء والتكييف</p><p class="stage">', 1)
+        st = dict(st, file=st['file'] + '_Net')
     open(f'{OUT}/{st["file"]}.html', 'w', encoding='utf-8').write(doc)
     print(st['file'], n, 'units', fmt(total), 'm² gross', ('terraces ' + fmt(terr)) if terr else '', [(k, c, fmt(a)) for k, c, a in acts])
