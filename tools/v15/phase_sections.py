@@ -1,6 +1,6 @@
 # Interactive phase-two and phase-three sections shared by build_lite.py and build_full.py.
 # Each section: key figures, floor tabs, the floor plan with the phase's units lit (available units clickable),
-# and a table of the units available for lease with loaded area and the restaurants' outdoor terraces.
+# and a table of the units available for lease with unit area and the restaurants' outdoor terraces.
 import json, re
 
 VB = (1108, 1100)  # plan viewBox used by the site; plan images are 1983 x 1968
@@ -26,7 +26,7 @@ def build(B, units, OFFER, PHASE2, BACK, t, num, FLOOR, pre=''):
         loaded = sum(u['area'] for u in avail)
         outdoor = sum((u.get('extra') or 0) for u in avail)
         stats = [(num(len(avail), 0), t('وحدة متاحة للإيجار', 'units for lease')),
-                 (num(loaded) + ' م²', t('مساحة محمّلة متاحة', 'loaded area for lease'))]
+                 (num(loaded) + ' م²', t('مساحة متاحة', 'unit area for lease'))]
         if outdoor:
             stats.append((num(outdoor) + ' م²', t('تراسات خارجية للمطاعم', 'restaurant outdoor terraces')))
         stats += extra_stats
@@ -56,7 +56,7 @@ def build(B, units, OFFER, PHASE2, BACK, t, num, FLOOR, pre=''):
                 f'<td>{u.get("title") or u["cat"]}</td><td class="num">{num(u["area"])}</td>'
                 f'<td class="num">{num(u["extra"]) if u.get("extra") else "—"}</td></tr>' for u in fav)
             table = ('<div class="hp-units-scroll"><table class="hp-units-table hp-ptable"><thead><tr><th>' + t('الوحدة', 'Unit') + '</th><th>'
-                     + t('النشاط', 'Use') + '</th><th>' + t('المحمّلة م²', 'Loaded m²') + '</th><th>' + t('التراس الخارجي م²', 'Outdoor terrace m²')
+                     + t('النشاط', 'Use') + '</th><th>' + t('مساحة الوحدة م²', 'Unit area m²') + '</th><th>' + t('التراس الخارجي م²', 'Outdoor terrace m²')
                      + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>') if fav else (
                      '<p class="hp-pempty">' + t('لا توجد وحدات متاحة للإيجار في هذا الدور ضمن المرحلة.', 'No units for lease on this floor in this phase.') + '</p>')
             panels.append(f'<div class="hp-ppanel{on}" data-ppanel="{key}-{f}"><figure class="hp-pmap">'
@@ -67,7 +67,7 @@ def build(B, units, OFFER, PHASE2, BACK, t, num, FLOOR, pre=''):
                           f'</figure>{table}</div>')
         legend = ('<ul class="hp-plegend"><li><i class="a"></i>' + t('متاحة للإيجار، اضغط لفتح الوحدة', 'For lease, tap to open the unit') + '</li>'
                   '<li><i class="n"></i>' + t('ضمن المرحلة وغير معروضة للإيجار', 'In this phase, not offered for lease') + '</li>'
-                  + ('<li><i class="b"></i>' + t('تنضم للمرحلة الثانية مع الوحدة الأمامية', 'Can join phase two with the front unit') + '</li>' if key == 'p3' else '')
+                  + ('<li><i class="b"></i>' + t('تنضم للمرحلة الثانية مع الوحدة الأمامية', 'Can join phase two with the front unit') + '</li>' if key == 'p3' and BACK else '')
                   + '</ul>')
         return (f'<section class="section hp-phase" id="{"phase2" if key == "p2" else "phase3"}"><div class="wrap"><span class="over">{over}</span>'
                 f'<h2>{title}</h2><p class="hp-plead">{lead}</p>'
@@ -82,13 +82,12 @@ def build(B, units, OFFER, PHASE2, BACK, t, num, FLOOR, pre=''):
                  t('المرحلة الثانية · تشغيل يونيو ٢٠٢٧', 'Phase two · opening June 2027'), t('يونيو ٢٠٢٧', 'June 2027'),
                  t('وحدات الأرضي المطلة على البلازا: المطاعم بتراساتها الخارجية، وواجهة الأزياء، والشوروم والبنوك، ومعها في الدور الأول الفود كورت والبنك والشوروم الدوبلكس.',
                    'The ground-floor units facing the plaza: restaurants with outdoor terraces, the fashion frontage, showrooms and banks, plus the first-floor food court and the duplex bank and showroom.'),
-                 [], [t('التراسات الخارجية للمطاعم غير محسوبة في المساحة المحمّلة.', 'Restaurant outdoor terraces are not counted in the loaded area.')])
+                 [], [t('التراسات الخارجية للمطاعم غير محسوبة في مساحة الوحدة.', 'Restaurant outdoor terraces are not counted in the unit area.')])
     s3 = section('p3', p3, ['b1', 'g', 'f1', 'f2'], 'PHASE THREE · DECEMBER 2027',
                  t('المرحلة الثالثة · تشغيل ديسمبر ٢٠٢٧', 'Phase three · opening December 2027'), t('ديسمبر ٢٠٢٧', 'December 2027'),
                  t('باقي المحلات التجارية بالكامل في الأدوار الأربعة، ومعها الهايبر ماركت في البدروم.',
                    'All remaining shops on the four levels, together with the basement hypermarket.'),
                  [(num(hyper['area']) + ' م²', t('الهايبر ماركت في البدروم', 'hypermarket in the basement'))] if hyper else [],
-                 [t('الوحدات G25-27 وG29-31 وG33-35 وG37 خلف واجهة الأزياء تنضم للمرحلة الثانية إذا استأجرها مستأجر الوحدة الأمامية الملاصقة لها من الظهر.',
-                    'Units G25-27, G29-31, G33-35 and G37 behind the fashion frontage join phase two if leased together with the front unit directly behind them.')])
+                 [])
     t('م²', 'm²')
     return s2, s3

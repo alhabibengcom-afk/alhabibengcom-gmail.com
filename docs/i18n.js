@@ -60,9 +60,9 @@
     if (exact[n] !== undefined) return lead + flip(exact[n]) + tail;
     var N = '([0-9٠-٩٬٫,.]+)';
     n = n.replace(new RegExp('وحدة مضمومة من (.+?) تُعرض كوحدة واحدة\\.', 'g'), function (m, a) { return 'Combined unit made of ' + a.split(/ و(?=[A-Z])/).join(', ') + ', offered as one unit.'; })
-      .replace(new RegExp('لها تراس خارجي على البلازا مساحته ' + N + ' م² غير محسوب في المساحة المحملة\\.', 'g'), 'It has an outdoor terrace on the plaza of $1 m², not counted in the gross area.')
-      .replace(new RegExp('لها تراس خارجي على البلازا مساحته ' + N + ' م² غير محسوب في المساحة المحمّلة\\.', 'g'), 'It has an outdoor terrace on the plaza of $1 m², not counted in the gross area.')
-      .replace(new RegExp('المساحة المحمّلة ' + N + ' م²\\. الإيجار يُحتسب على المساحة المحمّلة\\.', 'g'), 'Gross area $1 m². Rent is charged on the gross area.');
+      .replace(new RegExp('لها تراس خارجي على البلازا مساحته ' + N + ' م² غير محسوب في مساحة الوحدة\\.', 'g'), 'It has an outdoor terrace on the plaza of $1 m², not counted in the unit area.')
+      .replace(new RegExp('لها تراس خارجي على البلازا مساحته ' + N + ' م² غير محسوب في مساحة الوحدة\\.', 'g'), 'It has an outdoor terrace on the plaza of $1 m², not counted in the unit area.')
+      .replace(new RegExp('مساحة الوحدة ' + N + ' م²\\. الإيجار يُحتسب على مساحة الوحدة\\.', 'g'), 'Unit area $1 m². Rent is charged on the unit area.');
     if (exact[n] !== undefined) return lead + flip(exact[n]) + tail;
     var out = big ? n.replace(big, function (m) { return exact[m]; }) : n;
     return lead + flip(finish(out)) + tail;

@@ -16,7 +16,7 @@ FLOOR = {'b1': t('البدروم', 'Basement'), 'g': t('الأرضي', 'Ground')
 
 PHASE2 = ['G39', 'G40', 'G41', 'G42', 'G42-1', 'G26-28', 'G30-32', 'G34-36', 'G38',
           'G06', 'G07-12', 'G08', 'G09', 'G11', 'G12-14', 'G13', 'G15', 'G16-21', 'F16-20']
-BACK = {'G25-27': 'G26-28', 'G29-31': 'G30-32', 'G33-35': 'G34-36', 'G37': 'G38'}
+BACK = {}  # owner removed the 'joins phase two' option (30 Nov 2026)
 
 # Optional overrides from the Drive sheet (written by tools/auto/sync_units.py): phase-two units and glass heights.
 import os as _os
@@ -85,8 +85,8 @@ def section(id_):
     i = s.index(f'id="{id_}"'); a = s.rfind('<section', 0, i); b = s.index('</section>', i) + len('</section>')
     return a, b
 
-rep('<script src="site.js?v=15k"></script>', '<script src="site-full.js?v=6"></script>')
-rep('<script src="i18n.js?v=15c"></script>', '<script src="i18n-en-full.js?v=6"></script><script src="i18n.js?v=15c"></script>')
+rep('<script src="site.js?v=15k"></script>', '<script src="site-full.js?v=7"></script>')
+rep('<script src="i18n.js?v=15d"></script>', '<script src="i18n-en-full.js?v=7"></script><script src="i18n.js?v=15d"></script>')
 
 # phases section replaces the market study (same id)
 a, b = section('market')
@@ -94,9 +94,7 @@ p2a = [byid[k] for k in PHASE2 if k in OFFER]
 row = lambda u, extra='': (f'<tr><td><a href="?unit={u["id"]}" data-route="unit/{u["id"]}"><bdi>{u["id"]}</bdi></a></td><td>{FLOOR[u["f"]]}</td>'
                            f'<td>{u["title"] if u.get("title") else u["cat"]}</td><td class="num">{num(u["area"])}</td>{extra}</tr>')
 TH = lambda extra='': ('<thead><tr><th>' + t('الوحدة', 'Unit') + '</th><th>' + t('الدور', 'Level') + '</th><th>' + t('النشاط', 'Use') + '</th><th>'
-                       + t('المحمّلة م²', 'Loaded m²') + '</th>' + extra + '</tr></thead>')
-BACKNOTE = t('الوحدات G25-27 وG29-31 وG33-35 وG37 خلف واجهة الأزياء ضمن المرحلة الثالثة، وتنضم للمرحلة الثانية إذا استأجرها مستأجر الوحدة الأمامية الملاصقة لها من الظهر.',
-             'Units G25-27, G29-31, G33-35 and G37 behind the fashion frontage are in phase three; each joins phase two if leased together with the front unit directly behind it.')
+                       + t('مساحة الوحدة م²', 'Unit area m²') + '</th>' + extra + '</tr></thead>')
 s = s[:a] + ('<section class="section hp-phases" id="market"><div class="wrap"><span class="over">OPENING PHASES</span>'
     '<h2>' + t('مراحل تشغيل هابينس بلازا', 'Happiness Plaza opening phases') + '</h2><ol class="hp-phase-cards">'
     '<li class="on"><span>' + t('المرحلة الأولى', 'Phase one') + '</span><b>' + t('تعمل بالفعل', 'Already open') + '</b><p>'
@@ -107,7 +105,7 @@ s = s[:a] + ('<section class="section hp-phases" id="market"><div class="wrap"><
     + t('باقي المحلات التجارية بالكامل في كل الأدوار، ومعها الهايبر ماركت في البدروم.', 'All remaining shops on every level, together with the basement hypermarket.') + '</p></li></ol>'
     '<h3>' + t('وحدات المرحلة الثانية المتاحة للإيجار', 'Phase two units available for lease') + '</h3>'
     '<div class="hp-units-scroll"><table class="hp-units-table">' + TH() + '<tbody>' + ''.join(row(u) for u in p2a) + '</tbody></table></div>'
-    '<p class="hp-units-foot">' + BACKNOTE + '</p></div></section>') + s[b:]
+    '</div></section>') + s[b:]
 
 # units list (58) with specs and opening, before the plans
 order = {'b1': 0, 'g': 1, 'f1': 2, 'f2': 3}
@@ -123,12 +121,12 @@ specs = ('<ul class="hp-specs">' + ''.join(f'<li><b>{x}</b><span>{y}</span></li>
 summary = ''.join(f'<li><b>{FLOOR[f]}</b> {num(n, 0)} · {num(ar)} م²</li>' for f, (n, ar) in sorted(tot.items(), key=lambda x: order[x[0]]))
 table = ('<section class="section hp-units" id="units-list"><div class="wrap"><span class="over">AVAILABLE FOR LEASE</span>'
          '<h2>' + t('دليل الوحدات المتاحة للإيجار', 'Units available for lease') + '</h2>'
-         f'<p class="hp-units-lead">{num(len(avail), 0)} ' + t('وحدة متاحة للإيجار بمساحة محمّلة إجمالية', 'units available for lease, with a total loaded area of')
-         + f' {num(sum(x[1] for x in tot.values()))} م². ' + t('المساحات محمّلة، والإيجار يُحتسب على المساحة المحمّلة.', 'All areas are loaded areas; rent is charged on the loaded area.') + '</p>'
+         f'<p class="hp-units-lead">{num(len(avail), 0)} ' + t('وحدة متاحة للإيجار بمجموع مساحات', 'units available for lease, with a total unit area of')
+         + f' {num(sum(x[1] for x in tot.values()))} م². ' + t('الإيجار يُحتسب على مساحة الوحدة.', 'Rent is charged on the unit area.') + '</p>'
          + specs + f'<ul class="hp-units-sum">{summary}</ul>'
          '<div class="hp-units-scroll"><table class="hp-units-table">' + TH('<th>' + t('التراس الخارجي م²', 'Outdoor terrace m²') + '</th><th>' + t('التشغيل', 'Opening') + '</th>') + '<tbody>'
          + ''.join(row(u, (f'<td class="num">{num(u["extra"])}</td>' if u.get("extra") else '<td class="num">—</td>') + f'<td class="ph{2 if u["id"] in PHASE2 else 3}">{P2 if u["id"] in PHASE2 else P3 + ("*" if u["id"] in BACK else "")}</td>') for u in avail)
-         + '</tbody></table></div><p class="hp-units-foot">* ' + t('تنضم للمرحلة الثانية (يونيو ٢٠٢٧) إذا استأجرها مستأجر الوحدة الملاصقة لها من الظهر.', 'Joins phase two (June 2027) if leased together with the unit directly behind it.') + '</p>'
+         + '</tbody></table></div>'
          '<p class="hp-pack-row"><a class="action" href="Happiness_Plaza_Leasing_Pack.pdf" download>' + t('ملف التأجير PDF · عربي', 'Leasing Pack PDF · Arabic') + '</a> '
          '<a class="secondary" href="Happiness_Plaza_Leasing_Pack_EN.pdf" download>Leasing Pack PDF · English</a> '
          '<a class="action" href="Happiness_Plaza_Book.pdf" download>' + t('الدليل الكامل بالمراحل PDF · عربي', 'Complete book PDF · Arabic') + '</a> '
@@ -167,7 +165,7 @@ rep('<h2>المرحلة الثانية · المحلات التجارية</h2>',
 rep('<span class="over">AL-HABEEB HYPERMARKET', '<span class="over">HYPERMARKET')
 rep('<h2>المرحلة الثالثة · هايبر ماركت الحبيب</h2>', '<h2>' + t('المرحلة الثالثة · الهايبر ماركت', 'Phase three · the hypermarket') + '</h2>')
 s = re.sub(r'<p><b>٥٬٥٦٢ م²</b> هي مساحة الوحدة B01 على مخطط التأجير\.[^<]*<b>٧٬٠٠٠ م²</b>[^<]*</p>',
-           '<p><b>٥٬٥٦٢ م²</b> ' + t('مساحة محمّلة للوحدة B01 في البدروم، والتشغيل في ديسمبر ٢٠٢٧ مع باقي المحلات.', 'loaded area for unit B01 in the basement, opening in December 2027 with the remaining shops.') + '</p>', s, count=1)
+           '<p><b>٥٬٥٦٢ م²</b> ' + t('مساحة الوحدة B01 في البدروم، والتشغيل في ديسمبر ٢٠٢٧ مع باقي المحلات.', 'unit area for unit B01 in the basement, opening in December 2027 with the remaining shops.') + '</p>', s, count=1)
 rep('<span>يشغّله الحبيب ماركت ويجلب زيارات يومية للمول.</span>', '<span>' + t('ضمن المرحلة الثالثة، والتشغيل في ديسمبر ٢٠٢٧.', 'Part of phase three, opening in December 2027.') + '</span>')
 rep('<h4>أمام هايبر ماركت الحبيب</h4>', '<h4>' + t('أمام الهايبر ماركت', 'In front of the hypermarket') + '</h4>')
 s = s.replace('alt="تصميم توزيع أقسام هايبر ماركت الحبيب والكاشيرات"', 'alt="' + t('تصميم توزيع أقسام الهايبر ماركت والكاشيرات', 'Hypermarket department and checkout layout') + '"')
@@ -273,5 +271,5 @@ s = _df.apply(s, t)
 open(B + '/index.html', 'w', encoding='utf-8').write(s)
 open(B + '/i18n-en-full.js', 'w', encoding='utf-8').write(
     '/* English for the detailed guide: phases, specs and edited sentences. Loaded after i18n-en.js. */\n'
-    '(function(){var D=window.HP_EN;if(!D)return;var A=' + json.dumps(EN, ensure_ascii=False, separators=(',', ':')) + ';for(var k in A)D[k]=A[k];for(var g in D){if(typeof D[g]==="string")D[g]=D[g].replace(/\\bLoaded\\b/g,"Gross").replace(/\\bloaded\\b/g,"gross").replace(/net area[^.;,]*/gi,"").replace(/\\bnet sales\\b/gi,"sales")}})();\n')
+    '(function(){var D=window.HP_EN;if(!D)return;var A=' + json.dumps(EN, ensure_ascii=False, separators=(',', ':')) + ';for(var k in A)D[k]=A[k];for(var g in D){if(typeof D[g]==="string")D[g]=D[g].replace(/\\b(?:Loaded|Gross) (area|m²)/g,"Unit $1").replace(/\\b(?:loaded|gross) area/g,"unit area").replace(/ m² (?:loaded|gross)\\b/g," m²").replace(/\\b(?:loaded|gross) /g,"").replace(/\\b(?:Loaded|Gross) /g,"").replace(/net area[^.;,]*/gi,"").replace(/\\bnet sales\\b/gi,"sales")}})();\n')
 print('full built:', len(avail), 'units for lease;', len(EN), 'English entries')

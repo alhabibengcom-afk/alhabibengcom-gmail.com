@@ -31,7 +31,7 @@ def build(lang):
 
     # 2 at a glance
     page(f'''<div class="hd"><p class="ey">{T('المشروع في سطور','At a glance')}</p><h2>{T('مول تجاري وفندق وترفيه حول بلازا واحدة عند مدخل قنا الجديدة','Retail, hotel and leisure around one plaza at the entrance of New Qena')}</h2></div>
-<div class="grid4">{stat(n('144'), T('وحدة تجارية على أربعة أدوار','retail units on four levels'))}{stat(n(str(len(rows))), T('وحدة متاحة للإيجار بإجمالي ','units for lease, ') + n(f'{total:,.0f}') + T(' م² محمّلة',' m² loaded in total'))}{stat(n('17,785')+' '+T('م²','m²'), T('مساحة أرض المشروع','site area'))}{stat(n('1,857')+' '+T('م²','m²'), T('بلازا داخلية مع تراسات المطاعم','internal plaza with restaurant terraces'))}
+<div class="grid4">{stat(n('144'), T('وحدة تجارية على أربعة أدوار','retail units on four levels'))}{stat(n(str(len(rows))), T('وحدة متاحة للإيجار بإجمالي ','units for lease, ') + n(f'{total:,.0f}') + T(' م²',' m² in total'))}{stat(n('17,785')+' '+T('م²','m²'), T('مساحة أرض المشروع','site area'))}{stat(n('1,857')+' '+T('م²','m²'), T('بلازا داخلية مع تراسات المطاعم','internal plaza with restaurant terraces'))}
 {stat(n('5,562')+' '+T('م²','m²'), T('هايبر ماركت في البدروم','hypermarket in the basement'))}{stat(n('200'), T('سيارة في جراج على مستويين','cars in a two-level garage'))}{stat(n('8')+' '+T('كم','km'), T('من مدينة قنا','from Qena city'))}{stat(T('يونيو ٢٠٢٧','June 2027'), T('تشغيل المرحلة الثانية، والمرحلة الأولى تعمل بالفعل','phase two opens; phase one is already open'))}</div>''')
 
     # 3 developer
@@ -77,26 +77,26 @@ def build(lang):
     p2rows = ''.join(f'<tr><td><bdi>{r[0]}</bdi></td><td>{r[1]}</td><td>{html.escape(r[2])}</td><td class="nm">{r[3]}</td><td class="nm">{r[4]}</td></tr>' for r in p2)
     page(f"""<div class="plan ph2"><figure><img src="assets/map-p2-g.jpg" alt=""></figure><div>
 <div class="hd"><p class="ey">{T('المرحلة الثانية · يونيو ٢٠٢٧','Phase two · June 2027')}</p><h2>{n(str(len(p2)))} {T('وحدة متاحة للإيجار','units available for lease')}</h2></div>
-<table class="tb sm xs"><thead><tr><th>{T('الوحدة','Unit')}</th><th>{T('الدور','Level')}</th><th>{T('النشاط','Use')}</th><th>{T('المحمّلة م²','Loaded m²')}</th><th>{T('أوت دور م²','Outdoor m²')}</th></tr></thead><tbody>{p2rows}</tbody></table>
-<p class="small">{T('المخطط للدور الأرضي: وحدات المرحلة بألوانها والمتاحة بإطار ذهبي. التراسات الخارجية للمطاعم (أوت دور) غير محسوبة في المساحة المحمّلة.','Ground-floor plan: phase units in colour, units for lease outlined in gold. Restaurant outdoor terraces are not counted in the loaded area.')}</p></div></div>""")
+<table class="tb sm xs"><thead><tr><th>{T('الوحدة','Unit')}</th><th>{T('الدور','Level')}</th><th>{T('النشاط','Use')}</th><th>{T('مساحة الوحدة م²','Unit area m²')}</th><th>{T('أوت دور م²','Outdoor m²')}</th></tr></thead><tbody>{p2rows}</tbody></table>
+<p class="small">{T('المخطط للدور الأرضي: وحدات المرحلة بألوانها والمتاحة بإطار ذهبي. التراسات الخارجية للمطاعم (أوت دور) غير محسوبة في مساحة الوحدة.','Ground-floor plan: phase units in colour, units for lease outlined in gold. Restaurant outdoor terraces are not counted in the unit area.')}</p></div></div>""")
     fl3 = [('b1', T('البدروم','Basement')), ('g', T('الأرضي','Ground')), ('f1', T('الأول','First')), ('f2', T('الثاني','Second'))]
     cnt = {}
     for r in p3: cnt.setdefault(r[1], [0, 0.0]); cnt[r[1]][0] += 1; cnt[r[1]][1] += tonum(r[3])
     page(f"""<div class="hd"><p class="ey">{T('المرحلة الثالثة · ديسمبر ٢٠٢٧','Phase three · December 2027')}</p><h2>{n(str(len(p3)))} {T('وحدة متاحة للإيجار في الأدوار الأربعة، ومعها الهايبر ماركت','units for lease on the four levels, plus the hypermarket')}</h2></div>
 <div class="maps4">{''.join(f'<figure><img src="assets/map-p3-{f}.jpg" alt=""><figcaption><b>{lab}</b> {n(str(cnt.get(lab,[0])[0]))} {T('وحدة','units')} · {n(f"{cnt.get(lab,[0,0.0])[1]:,.2f}")} {T('م²','m²')}</figcaption></figure>' for f, lab in fl3)}</div>
-<p class="small">{T('تفاصيل كل وحدة في صفحات الأدوار التالية. الوحدات G25-27 وG29-31 وG33-35 وG37 تنضم للمرحلة الثانية إذا استأجرها مستأجر الوحدة الأمامية الملاصقة لها من الظهر.','Unit details follow on the floor pages. Units G25-27, G29-31, G33-35 and G37 join phase two if leased together with the front unit directly behind them.')}</p>""")
+<p class="small">{T('تفاصيل كل وحدة في صفحات الأدوار التالية.','Unit details follow on the floor pages.')}</p>""")
 
     # 7 specs + lease
     spec = [(T('الارتفاع الداخلي: البدروم','Clear height: basement'), T('٥٫٦ م','5.6 m')), (T('الارتفاع الداخلي: الأرضي والأول','Clear height: ground and first floors'), T('٤٫٦ م','4.6 m')), (T('الارتفاع الداخلي: الدور الثاني','Clear height: second floor'), T('٣٫٦ م','3.6 m')), (T('الواجهة الزجاجية: محلات المرحلة الثانية على البلازا','Glass shopfront: phase-two shops on the plaza'), T('٣٫٢٠ م','3.20 m')), (T('الواجهة الزجاجية: باقي المحلات','Glass shopfront: other shops'), T('٢٫٨٠ م','2.80 m')),
             (T('الكهرباء','Power'), T('جاهزة لكل وحدة','In place for every unit')), (T('دكت شفاط الهود','Hood exhaust duct'), T('للمطاعم والكافيهات والفود كورت','Restaurants, cafés and food court')),
             (T('المياه والصرف','Water and drainage'), T('للمطاعم والكافيهات والفود كورت','Restaurants, cafés and food court')), (T('الغاز','Gas'), T('للمطاعم والكافيهات والفود كورت','Restaurants, cafés and food court'))]
-    models = [(T('إيجار ثابت','Fixed rent'), T('قيمة شهرية للمتر تُحسب على المساحة المحمّلة.','A monthly rate per m² on the loaded area.')),
+    models = [(T('إيجار ثابت','Fixed rent'), T('قيمة شهرية للمتر تُحسب على مساحة الوحدة.','A monthly rate per m² on the unit area.')),
               (T('نسبة من المبيعات','Turnover rent'), T('نسبة تعاقدية من مبيعات الفرع.','An agreed share of the store’s sales.')),
               (T('إيجار مختلط','Hybrid'), T('حد أدنى مضمون مع نسبة من المبيعات.','A guaranteed minimum plus a share of sales.'))]
     page(f'''<div class="two"><div><div class="hd"><p class="ey">{T('المواصفات والتسليم','Specification and handover')}</p><h2>{T('كل وحدة جاهزة للتجهيز من أول يوم','Every unit is ready for fit-out from day one')}</h2></div>
 <table class="tb"><tbody>{''.join(f'<tr><td>{a}</td><td><b>{b}</b></td></tr>' for a,b in spec)}</tbody></table>
 <p class="small">{T('تُسلَّم الوحدة بنظام White Box: أرضية مستوية وحوائط فاصلة، ولوحة كهرباء مستقلة، وشبكة إطفاء وإنذار. التشطيبات والأثاث وتوزيع الإنارة على المستأجر، ويثبّت الملحق الفني لكل وحدة تفاصيل التسليم.','Units are handed over as a white box: level floor and partition walls, a dedicated electrical panel, and fire sprinklers and alarms. Finishes, furniture and lighting layout are the tenant’s; each unit’s technical annex sets the handover details.')}</p></div>
-<div><div class="hd"><p class="ey">{T('نماذج التعاقد','Lease models')}</p><h2>{T('الإيجار على المساحة المحمّلة','Rent is charged on the loaded area')}</h2></div>
+<div><div class="hd"><p class="ey">{T('نماذج التعاقد','Lease models')}</p><h2>{T('الإيجار على مساحة الوحدة','Rent is charged on the unit area')}</h2></div>
 <ul class="kv">{''.join(f'<li><b>{a}</b><span>{b}</span></li>' for a,b in models)}</ul>
 <p class="small">{T('الأسعار ورسوم الخدمة ومدة العقد والزيادة السنوية وفترة التجهيز والتأمين تُحدد في العرض الذي يقدمه فريق التأجير لكل وحدة.','Rates, service charge, lease term, annual escalation, fit-out period and deposit are set in the leasing team’s offer for each unit.')}</p></div></div>''')
 
@@ -107,8 +107,8 @@ def build(lang):
         tot = sum(float(r[3].translate(str.maketrans('٠١٢٣٤٥٦٧٨٩٫٬', '0123456789.,')).replace(',', '')) for r in rs)
         page(f'''<div class="plan"><figure><img src="assets/{img}" alt=""></figure><div>
 <div class="hd"><p class="ey">{T('مخطط الدور','Floor plan')}</p><h2>{(fl if fl in ('البدروم','Basement') else (('الدور ' + fl) if ar else (fl + ' floor')))}</h2></div>
-<p class="lead">{n(str(len(rs)))} {T('وحدة متاحة للإيجار بإجمالي','units for lease,')} {n(f'{tot:,.2f}')} {T('م² محمّلة','m² loaded')}</p>
-<table class="tb sm{' xs' if len(rs) > 18 else ''}"><thead><tr><th>{T('الوحدة','Unit')}</th><th>{T('النشاط المقترح','Suggested use')}</th><th>{T('المحمّلة م²','Loaded m²')}</th><th>{T('التشغيل','Opens')}</th></tr></thead><tbody>
+<p class="lead">{n(str(len(rs)))} {T('وحدة متاحة للإيجار بإجمالي','units for lease,')} {n(f'{tot:,.2f}')} {T('م²','m²')}</p>
+<table class="tb sm{' xs' if len(rs) > 18 else ''}"><thead><tr><th>{T('الوحدة','Unit')}</th><th>{T('النشاط المقترح','Suggested use')}</th><th>{T('مساحة الوحدة م²','Unit area m²')}</th><th>{T('التشغيل','Opens')}</th></tr></thead><tbody>
 {''.join(f'<tr><td><bdi>{r[0]}</bdi></td><td>{html.escape(r[2])}</td><td class="nm">{r[3]}</td><td class="op">{short(r[5])}</td></tr>' for r in rs)}</tbody></table>
 <p class="small">{T('الألوان في المخطط تبيّن تصنيف الأنشطة. الوحدات غير الواردة في الجدول غير معروضة للإيجار.','Plan colours show the use mix. Units not listed in the table are not offered for lease.')}{(' * ' + T('تنضم للمرحلة الثانية إذا استأجرها مستأجر الوحدة الملاصقة لها من الظهر.','Joins phase two if leased with the unit directly behind it.')) if any(r[5].endswith('*') for r in rs) else ''}</p></div></div>''')
 
@@ -120,10 +120,10 @@ def build(lang):
 <h2>{T('تواصل مع فريق التأجير','Contact the leasing team')}</h2>
 <p class="ct"><span>{T('واتساب واتصال','WhatsApp and phone')}: <bdi>0122 777 7104</bdi></span><span><bdi>info@happinessplaza.com</bdi></span></p>
 <p class="ct"><span>{T('الدليل التفاعلي','Interactive guide')}: <bdi>alhabibengcom-afk.github.io/alhabibengcom-gmail.com/lite/{'' if ar else 'en/'}</bdi></span></p>
-<p class="small lt">{T('هذا الملف للتعريف بالمشروع. التوافر النهائي والحجز والتعاقد تتم من خلال فريق التأجير، والمساحات المذكورة مساحات محمّلة.','This pack introduces the project. Final availability, reservation and leasing are handled by the leasing team; all areas are loaded areas.')}</p></div>''', 'cover last', False)
+<p class="small lt">{T('هذا الملف للتعريف بالمشروع. التوافر النهائي والحجز والتعاقد تتم من خلال فريق التأجير، والمساحات المذكورة هي مساحات الوحدات.','This pack introduces the project. Final availability, reservation and leasing are handled by the leasing team; all areas are unit areas.')}</p></div>''', 'cover last', False)
 
     if ar: pages[:] = [pg.replace(' · ', ' – ') for pg in pages]
-    if not ar: pages[:] = [re.sub(r'\bLoaded\b', 'Gross', re.sub(r'\bloaded\b', 'gross', pg)) for pg in pages]
+    if not ar: pages[:] = [re.sub(r'\b(?:[Ll]oaded|[Gg]ross) ', '', pg) for pg in pages]
     pages[:] = [re.sub(r'assets/([^"]+?)\.(webp|jpg)', r'pack-img/\1.jpg', pg) for pg in pages]
     css = open(B + '/pack.css', encoding='utf-8').read()
     return f'''<!doctype html><html lang="{lang}" dir="{'rtl' if ar else 'ltr'}"><head><meta charset="utf-8"><title>Happiness Plaza Leasing Pack</title><style>{css}</style></head><body class="{lang}">{''.join(pages)}</body></html>'''

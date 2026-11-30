@@ -1,0 +1,16 @@
+/* global-brand edition: crisp white pages, black type, coral accent rules */
+.pg{background:#fff}
+.pg:not(.cover)::before{content:"";position:absolute;top:0;inset-inline-start:18mm;width:22mm;height:1.6mm;background:#e2572c}
+h1,h2{letter-spacing:-.01em}
+body.en h1,body.en h2{font-family:Inter,"Helvetica Neue",Arial,sans-serif}
+.ey{color:#d14d22;letter-spacing:.14em}
+footer{border-top-color:#0e0f12;color:#5f636b}
+.cover::after{background:linear-gradient(90deg,rgba(11,12,15,.9),rgba(11,12,15,.45) 60%,rgba(11,12,15,.15))}
+body.ar .cover::after{background:linear-gradient(270deg,rgba(11,12,15,.9),rgba(11,12,15,.45) 60%,rgba(11,12,15,.15))}
+.platepg{padding:14mm 16mm 18mm}
+.plate{display:flex;flex-direction:column;height:100%}
+.plate .phd{display:flex;align-items:baseline;gap:6mm;margin-bottom:4mm}
+.plate .phd .ey{margin:0}
+.plate .phd h2{font-size:17pt}
+.plate figure{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;border:.3mm solid #e6e3de;padding:4mm;background:#fff}
+.plate figure img{max-width:100%;max-height:100%;object-fit:contain;display:block}

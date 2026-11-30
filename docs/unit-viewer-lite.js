@@ -171,7 +171,7 @@ function showUnitDetails(u) {
   viewer.append(tabs,stage);
   const facts=el('aside','uv-facts');
   facts.append(el('h2','',u.title));
-  const area=el('div','uv-area');area.append(el('span','','المساحة المحمّلة (أساس الإيجار)'),el('strong','',fmt(u.area)));facts.append(area);
+  const area=el('div','uv-area');area.append(el('span','','مساحة الوحدة (أساس الإيجار)'),el('strong','',fmt(u.area)));facts.append(area);
   const metricList=el('dl','uv-metrics');
   function metric(label,value){const row=el('div');row.append(el('dt','',label),el('dd','',value));metricList.append(row)}
   if(u.extra)metric(u.elab,fmt(u.extra));
@@ -191,7 +191,7 @@ function showUnitDetails(u) {
     metric('الأبعاد التقريبية للمستطيل المحيط',num(Math.min(approx.width,approx.depth))+' × '+num(Math.max(approx.width,approx.depth))+' م');
   }else if(!printed&&!(cad?.width>0&&cad?.depth>0)){metric('الأبعاد الطولية','راجع تفصيل اللوحة الأصلي أدناه')}
   metric('حالة التأجير',u.status);facts.append(metricList);
-  if(approx?.method==='area_ratio')facts.append(el('p','uv-caption','الضلع القصير والطويل تقدير من شكل المسقط والمساحة المحملة.'));
+  if(approx?.method==='area_ratio')facts.append(el('p','uv-caption','الضلع القصير والطويل تقدير من شكل المسقط ومساحة الوحدة.'));
   else if(approx?.width&&approx?.depth)facts.append(el('p','uv-caption','تقدير للامتداد الكلي بين أطراف الوحدة من مقياس رسم اللوحة. راجع شكل الأركان والارتدادات في تفصيل الوحدة.'));
   if(u.note)facts.append(el('p','uv-note',u.note));
   const actions=el('div','uv-actions');actions.append(makeCompareButton(u),btn('مقارنة الوحدات',openComparison,'secondary'));facts.append(actions);

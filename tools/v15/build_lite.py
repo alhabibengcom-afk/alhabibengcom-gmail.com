@@ -43,7 +43,7 @@ for _f, (_ha, _he) in HEIGHT.items():
 # operating phases (owner, Nov 2026): phase one runs now; phase two June 2027; everything else incl. hypermarket December 2027
 PHASE2 = ['G39', 'G40', 'G41', 'G42', 'G42-1', 'G26-28', 'G30-32', 'G34-36', 'G38',
           'G06', 'G07-12', 'G08', 'G09', 'G11', 'G12-14', 'G13', 'G15', 'G16-21', 'F16-20']
-BACK = {'G25-27': 'G26-28', 'G29-31': 'G30-32', 'G33-35': 'G34-36', 'G37': 'G38'}  # phase two only if taken with the front unit
+BACK = {}  # owner removed the 'joins phase two' option (30 Nov 2026)
 
 # Optional overrides from the Drive sheet (written by tools/auto/sync_units.py): phase-two units and glass heights.
 import os as _os
@@ -60,7 +60,7 @@ PH_BACK = {k: t(f'ضمن المرحلة الثالثة (ديسمبر ٢٠٢٧)،
 def phase_of(uid):
     return 2 if uid in PHASE2 else 3
 CONTACT = t('تواصل مع فريق التأجير', 'Contact the leasing team')
-LOADED = t('المساحات محمّلة، والإيجار يُحتسب على المساحة المحمّلة.', 'All areas are loaded areas; rent is charged on the loaded area.')
+LOADED = t('الإيجار يُحتسب على مساحة الوحدة.', 'Rent is charged on the unit area.')
 FINAL = t('التوافر النهائي والحجز والتعاقد تتم من خلال فريق التأجير.', 'Final availability, booking and contracts are handled by the leasing team.')
 
 # ---------------- units ----------------
@@ -144,11 +144,11 @@ for u in units:
     if u['id'] not in OFFER and u['id'] not in SELF:
         continue
     v = dict(u)
-    note = f"المساحة المحمّلة {num(u['area'])} م². الإيجار يُحتسب على المساحة المحمّلة."
+    note = f"مساحة الوحدة {num(u['area'])} م². الإيجار يُحتسب على مساحة الوحدة."
     if u.get('parts'):
         note = 'وحدة مضمومة من ' + ' و'.join(u['parts']) + ' تُعرض كوحدة واحدة. ' + note
     if u.get('extra'):
-        note += f" لها تراس خارجي على البلازا مساحته {num(u['extra'])} م² غير محسوب في المساحة المحمّلة."
+        note += f" لها تراس خارجي على البلازا مساحته {num(u['extra'])} م² غير محسوب في مساحة الوحدة."
     z = ZONE.get(u['id'], ('', ''))[1]
     if z:
         note = z + ' ' + note
@@ -173,9 +173,9 @@ open(B + '/site-lite.js', 'w', encoding='utf-8').write(slite)
 
 uv = open(B + '/unit-viewer.js', encoding='utf-8').read()
 uv = uv.replace("btn('طلب معاينة الوحدة',()=>booking(u),'action'),", '')
-uv = uv.replace("'المساحة المحملة (أساس الإيجار)'", "'المساحة المحمّلة (أساس الإيجار)'")
+uv = uv.replace("'مساحة الوحدة (أساس الإيجار)'", "'مساحة الوحدة (أساس الإيجار)'")
 open(B + '/unit-viewer-lite.js', 'w', encoding='utf-8').write(uv)
-t('المساحة المحمّلة (أساس الإيجار)', 'Loaded area (rent basis)')
+t('مساحة الوحدة (أساس الإيجار)', 'Unit area (rent basis)')
 
 # ---------------- page ----------------
 s = open(B + '/index.src.html', encoding='utf-8').read()
@@ -209,11 +209,11 @@ s, nflag = re.subn(r'<script>\(function\(\)\{var (?:q=new URLSearchParams\(locat
            '<script>window.HP_LITE=true;document.documentElement.classList.add("hp-lite")</script>', s, count=1, flags=re.S)
 assert nflag == 1, 'lite flag not set'
 # English dictionary + lite overrides
-rep('document.write(\'<script src="i18n-en.js?v=15o"><\\/script>\')',
-    'document.write(\'<script src="i18n-en.js?v=15o"><\\/script><script src="i18n-en-lite.js?v=13"><\\/script>\')')
+rep('document.write(\'<script src="i18n-en.js?v=15p"><\\/script>\')',
+    'document.write(\'<script src="i18n-en.js?v=15p"><\\/script><script src="i18n-en-lite.js?v=14"><\\/script>\')')
 # own scripts
-rep('<script src="site.js?v=15k"></script>', '<script src="site-lite.js?v=11"></script>')
-rep('<script src="unit-viewer.js?v=15b"></script>', '<script src="unit-viewer-lite.js?v=1"></script>')
+rep('<script src="site.js?v=15k"></script>', '<script src="site-lite.js?v=12"></script>')
+rep('<script src="unit-viewer.js?v=15c"></script>', '<script src="unit-viewer-lite.js?v=2"></script>')
 rep('<script src="lite.js?v=15b"></script>', '<script src="lite.js?v=4"></script>')
 rep('launcher.js?v=15f', 'launcher.js?v=15f')
 # links that would leave the simple page
@@ -260,7 +260,7 @@ rep('صمّمت المجموعة ونفّذت مبنى الفندق والترف
 cut('<li><strong>إدارة وتشغيل متخصصة</strong>', 'li')
 rep('مدخل قنا الجديدة، الحي الأول. فندق ومطاعم', 'مدخل قنا الجديدة، الحي الأول. فندق ومطاعم')
 rep('<dt>٢٠٬٠٠٠ م²</dt><dd>مساحة الأرض</dd>', '<dt>١٧٬٧٨٥ م²</dt><dd>' + t('مساحة الأرض حسب العقود', 'Site area, per the contracts') + '</dd>')
-rep('<dt>٥٬٥٦٢ م²</dt><dd>مساحة الوحدة</dd>', '<dt>٥٬٥٦٢ م²</dt><dd>' + t('مساحة محمّلة', 'Loaded area') + '</dd>')
+rep('<dt>٥٬٥٦٢ م²</dt><dd>مساحة الوحدة</dd>', '<dt>٥٬٥٦٢ م²</dt><dd>' + t('مساحة الوحدة', 'Unit area') + '</dd>')
 cut('<div class="dev-partners">', 'div')
 
 # why (1.8)
@@ -310,7 +310,7 @@ s = re.sub(r'<a rel="noopener" href="https://drive\.google\.com/file/d/[^"]+">ا
 
 # hyper (1.5)
 rep('<p><b>٥٬٥٦٢ م²</b> هي مساحة الوحدة B01 على مخطط التأجير. ويذكر ملف تصميم الهايبر، الذي بدأ في ٢٠٢٤، مساحة <b>٧٬٠٠٠ م²</b> للمشروع التصميمي في البدروم.</p>',
-    '<p><b>٥٬٥٦٢ م²</b> ' + t('مساحة محمّلة للوحدة B01 في البدروم، ويشغّلها الحبيب ماركت.', 'loaded area for unit B01 in the basement, run by Al Habeeb Market.') + '</p>')
+    '<p><b>٥٬٥٦٢ م²</b> ' + t('مساحة الوحدة B01 في البدروم، ويشغّلها الحبيب ماركت.', 'unit area for unit B01 in the basement, run by Al Habeeb Market.') + '</p>')
 
 # deals (2.6, 2.7) and contact (4.1, 4.7)
 rep('<section class="section contact" id="contact">', '<section class="section contact" id="contact">', need=True)
@@ -349,11 +349,11 @@ summary = ''.join(f'<li><b>{FLOOR[f]}</b> {num(n, 0)} · {num(a)} م²</li>' for
 allsum = sum(a for _, a in tot.values())
 table = ('<section class="section hp-units" id="units-list"><div class="wrap"><span class="over">AVAILABLE FOR LEASE</span>'
          '<h2>' + t('دليل الوحدات المتاحة للإيجار', 'Units available for lease') + '</h2>'
-         f'<p class="hp-units-lead">{num(len(avail), 0)} ' + t('وحدة متاحة للإيجار بمساحة محمّلة إجمالية', 'units available for lease, with a total loaded area of') + f' {num(allsum)} م². {LOADED} {FINAL}</p>'
+         f'<p class="hp-units-lead">{num(len(avail), 0)} ' + t('وحدة متاحة للإيجار بمجموع مساحات', 'units available for lease, with a total unit area of') + f' {num(allsum)} م². {LOADED} {FINAL}</p>'
          f'<ul class="hp-units-sum">{summary}</ul>'
          '<div class="hp-units-scroll"><table class="hp-units-table"><thead><tr><th>' + t('الوحدة', 'Unit') + '</th><th>' + t('الدور', 'Level') + '</th><th>'
-         + t('النشاط', 'Use') + '</th><th>' + t('المحمّلة م²', 'Loaded m²') + '</th><th>' + t('التراس الخارجي م²', 'Outdoor terrace m²') + '</th><th>' + t('التشغيل', 'Opening') + '</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
-         '<p class="hp-units-foot">* ' + t('تنضم للمرحلة الثانية (يونيو ٢٠٢٧) إذا استأجرها مستأجر الوحدة الملاصقة لها من الظهر.', 'Joins phase two (June 2027) if leased together with the unit directly behind it.') + '</p></div></section>')
+         + t('النشاط', 'Use') + '</th><th>' + t('مساحة الوحدة م²', 'Unit area m²') + '</th><th>' + t('التراس الخارجي م²', 'Outdoor terrace m²') + '</th><th>' + t('التشغيل', 'Opening') + '</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
+         '</div></section>')
 i = s.index('id="atlas"'); a = s.rfind('<section', 0, i)
 s = s[:a] + table + s[a:]
 t('الأرضي', 'Ground'); t('الأول', 'First'); t('الثاني', 'Second'); t('البدروم', 'Basement')
@@ -418,9 +418,8 @@ phases = ('<section class="section hp-phases" id="market"><div class="wrap"><spa
           + t('باقي المحلات التجارية بالكامل في كل الأدوار، ومعها الهايبر ماركت في البدروم.', 'All remaining shops on every level, together with the basement hypermarket.') + '</p></li></ol>'
           '<h3>' + t('وحدات المرحلة الثانية المتاحة للإيجار', 'Phase two units available for lease') + '</h3>'
           '<div class="hp-units-scroll"><table class="hp-units-table"><thead><tr><th>' + t('الوحدة', 'Unit') + '</th><th>' + t('الدور', 'Level') + '</th><th>'
-          + t('النشاط', 'Use') + '</th><th>' + t('المحمّلة م²', 'Loaded m²') + '</th></tr></thead><tbody>' + p2_rows + '</tbody></table></div>'
-          '<p class="hp-units-foot">' + t('الوحدات G25-27 وG29-31 وG33-35 وG37 خلف واجهة الأزياء ضمن المرحلة الثالثة، وتنضم للمرحلة الثانية إذا استأجرها مستأجر الوحدة الأمامية الملاصقة لها من الظهر.',
-                                          'Units G25-27, G29-31, G33-35 and G37 behind the fashion frontage are in phase three; each joins phase two if leased together with the front unit directly behind it.') + '</p>'
+          + t('النشاط', 'Use') + '</th><th>' + t('مساحة الوحدة م²', 'Unit area m²') + '</th></tr></thead><tbody>' + p2_rows + '</tbody></table></div>'
+          ''
           '</div></section>')
 s = s[:a] + phases + s[b:]
 
@@ -446,7 +445,7 @@ rep('<h2>المرحلة الثانية · المحلات التجارية</h2>',
 # hypermarket without an operator
 rep('<h2>المرحلة الثالثة · هايبر ماركت الحبيب</h2>', '<h2>' + t('المرحلة الثالثة · الهايبر ماركت', 'Phase three · the hypermarket') + '</h2>')
 s = re.sub(r'<span class="over">ALHABEEB HYPERMARKET', '<span class="over">HYPERMARKET', s, count=1)
-rep(' مساحة محمّلة للوحدة B01 في البدروم، ويشغّلها الحبيب ماركت.', t(' مساحة محمّلة للوحدة B01 في البدروم، والتشغيل في ديسمبر ٢٠٢٧ مع باقي المحلات.', ' loaded area for unit B01 in the basement, opening in December 2027 with the remaining shops.'))
+rep(' مساحة الوحدة B01 في البدروم، ويشغّلها الحبيب ماركت.', t(' مساحة الوحدة B01 في البدروم، والتشغيل في ديسمبر ٢٠٢٧ مع باقي المحلات.', ' unit area for unit B01 in the basement, opening in December 2027 with the remaining shops.'))
 rep('<span>يشغّله الحبيب ماركت ويجلب زيارات يومية للمول.</span>', '<span>' + t('ضمن المرحلة الثالثة، والتشغيل في ديسمبر ٢٠٢٧.', 'Part of phase three, opening in December 2027.') + '</span>')
 rep('<h4>أمام هايبر ماركت الحبيب</h4>', '<h4>' + t('أمام الهايبر ماركت', 'In front of the hypermarket') + '</h4>')
 rep('alt="تصميم توزيع أقسام هايبر ماركت الحبيب والكاشيرات"', 'alt="' + t('تصميم توزيع أقسام الهايبر ماركت والكاشيرات', 'Hypermarket department and checkout layout') + '"')
@@ -521,5 +520,5 @@ for k in ['دليل الوحدات المتاحة للإيجار']:
 open(B + '/i18n-en-lite.js', 'w', encoding='utf-8').write(
     '/* English for the simple page: overrides and spelling (Alhabeeb). */\n'
     '(function(){var D=window.HP_EN;if(!D)return;var A=' + json.dumps(en, ensure_ascii=False, separators=(',', ':')) + ';'
-    'for(var k in A)D[k]=A[k];for(var k2 in D){if(typeof D[k2]==="string")D[k2]=D[k2].replace(/Al-Habeeb|Al Habeeb|Alhabib|AL-HABEEB/g,"Alhabeeb")}for(var g in D){if(typeof D[g]==="string")D[g]=D[g].replace(/\\bLoaded\\b/g,"Gross").replace(/\\bloaded\\b/g,"gross").replace(/net area[^.;,]*/gi,"").replace(/\\bnet sales\\b/gi,"sales")}})();\n')
+    'for(var k in A)D[k]=A[k];for(var k2 in D){if(typeof D[k2]==="string")D[k2]=D[k2].replace(/Al-Habeeb|Al Habeeb|Alhabib|AL-HABEEB/g,"Alhabeeb")}for(var g in D){if(typeof D[g]==="string")D[g]=D[g].replace(/\\b(?:Loaded|Gross) (area|m²)/g,"Unit $1").replace(/\\b(?:loaded|gross) area/g,"unit area").replace(/ m² (?:loaded|gross)\\b/g," m²").replace(/\\b(?:loaded|gross) /g,"").replace(/\\b(?:Loaded|Gross) /g,"").replace(/net area[^.;,]*/gi,"").replace(/\\bnet sales\\b/gi,"sales")}})();\n')
 print('lite built:', len(lite_units), 'units in the simple page,', len(avail), 'available;', counts)

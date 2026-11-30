@@ -6,7 +6,7 @@ NET = len(sys.argv) > 3 and sys.argv[3] == 'net'  # net mode: areas inside unit 
 s = open(SITE, encoding='utf-8').read()
 U, _ = json.JSONDecoder().raw_decode(s[s.index('const UNITS=') + len('const UNITS='):])
 G = {u['id']: (u['net'] if NET else u['area']) for u in U}
-LAB = 'صافية' if NET else 'إجمالية'
+LAB = 'صافية' if NET else ''
 HYPER = '4,166.50' if NET else '5,562.28'
 fmt = lambda x: f'{x:,.2f}'
 COL = {'مطاعم وكافيهات': '#1f7a6b', 'شوروم': '#4f86c6', 'بنوك وخدمات مالية': '#8fa6c8', 'أزياء': '#e57a8a', 'فود كورت': '#d9a53a',
@@ -15,8 +15,8 @@ COL = {'مطاعم وكافيهات': '#1f7a6b', 'شوروم': '#4f86c6', 'بن�
 FLOOR = {'G': 'الأرضي', 'F': 'الأول', 'S': 'التاني', 'B': 'البدروم'}
 DATES = [('المرحلة الأولى', '30/6/2027'), ('المرحلة الثانية', '31/12/2027'), ('المرحلة الثالثة', '30/6/2028')]
 TERR = [('G06', 111.71), ('G08', 65.36), ('G09', 66.22), ('G11', 68.21), ('G39', 108.08), ('G40', 126.56), ('G41', 82.72)]
-GROSS_NOTE = ('كل المساحات المذكورة مساحات صافية (Net) داخل حدود الوحدة بالمتر المربع، للاستخدام في حساب أحمال الكهرباء والتكييف. الإيجار بيتحسب على المساحة الإجمالية المحمّلة.' if NET else
-              'كل المساحات المذكورة مساحات إجمالية (Gross) بالمتر المربع، وهي المساحة المحمّلة اللي بيتحسب عليها الإيجار.')
+GROSS_NOTE = ('كل المساحات المذكورة مساحات صافية (Net) داخل حدود الوحدة بالمتر المربع، للاستخدام في حساب أحمال الكهرباء والتكييف. الإيجار بيتحسب على مساحة الوحدة.' if NET else
+              'كل المساحات المذكورة هي مساحة الوحدة بالمتر المربع، واللي بيتحسب عليها الإيجار.')
 
 STAGES = [
  dict(no=1, name='المرحلة الأولى', file='Happiness_Plaza_Stage1_Leasing',
@@ -72,7 +72,7 @@ for st in STAGES:
     for c, act, note, a in rows: floors.setdefault(c[0], [0, 0.0]); floors[c[0]][0] += 1; floors[c[0]][1] += a
     forder = [f for f in 'BGFS' if f in floors]
     terr = sum(a for _, a in TERR) if st['terraces'] else 0
-    stats = [(str(n), 'وحدة متاحة'), (fmt(total), 'م² مساحة ' + LAB)] + ([(fmt(terr), 'م² تراسات خارجية')] if terr else [])
+    stats = [(str(n), 'وحدة متاحة'), (fmt(total), ('م² مساحة ' + LAB) if LAB else 'م² مساحة الوحدات')] + ([(fmt(terr), 'م² تراسات خارجية')] if terr else [])
     h0, h1 = st['handover']; op = DATES[st['no'] - 1][1]; nn = f'0{st["no"]}'
     head = lambda: f'<header><span>هابينس بلازا · {st["name"]}</span><span class="en">HAPPINESS PLAZA · STAGE {nn}</span></header>'
     foot = lambda p: f'<footer><span>Happiness Plaza · {st["name"]} · بيان وحدات للإيجار</span><span>الحبيب للتنمية والاستثمار · صفحة {p}</span></footer>'
@@ -83,7 +83,7 @@ for st in STAGES:
              '<div class="cfoot"><span>الحبيب للتنمية والاستثمار · المالك والمطوّر</span><span>نوفمبر 2026</span></div></section>')
     tl = ''.join(f'<div class="{"on" if i == st["no"] - 1 else ""}"><b>{a}</b><span>افتتاح {d}</span></div>' for i, (a, d) in enumerate(DATES))
     ov = (f'<section class="pg">{head()}<div class="body"><h2>نظرة عامة</h2><p class="box">{st["desc"]}</p>'
-          '<div class="stats">' + ''.join(f'<div><b>{a}</b><span>{b}</span></div>' for a, b in [(str(n), 'وحدة متاحة للإيجار'), (fmt(total), 'م² مساحة ' + LAB)]
+          '<div class="stats">' + ''.join(f'<div><b>{a}</b><span>{b}</span></div>' for a, b in [(str(n), 'وحدة متاحة للإيجار'), (fmt(total), ('م² مساحة ' + LAB) if LAB else 'م² مساحة الوحدات')]
                                           + ([(fmt(terr), 'م² تراسات خارجية (7)')] if terr else []) + [(str(len(acts)), 'نشاط تجاري')]) + '</div>'
           f'<h2>الجدول الزمني للمشروع</h2><div class="tl">{tl}</div>'
           f'<h2>توزيع الأنشطة</h2>{bars(acts)}'
@@ -96,7 +96,7 @@ for st in STAGES:
         trs += ''.join(f'<tr><td class="c">{c}</td><td><i style="background:{COL.get(act, "#1f5f6b")}"></i>{html.escape(act)}</td><td class="n">{fmt(a)}</td><td class="m">{html.escape(note)}</td></tr>'
                        for c, act, note, a in rows if c[0] == f)
     trs += f'<tr class="tot"><td colspan="2">الإجمالي ({n} وحدة)</td><td class="n">{fmt(total)}</td><td></td></tr>'
-    tbl = f'<h2>بيان الوحدات المتاحة للإيجار</h2><table class="t"><thead><tr><th>الوحدة</th><th>النشاط</th><th>المساحة<br>{LAB} م²</th><th>ملاحظات</th></tr></thead><tbody>{trs}</tbody></table>'
+    tbl = f'<h2>بيان الوحدات المتاحة للإيجار</h2><table class="t"><thead><tr><th>الوحدة</th><th>النشاط</th><th>{('المساحة<br>' + LAB) if LAB else 'مساحة<br>الوحدة'} م²</th><th>ملاحظات</th></tr></thead><tbody>{trs}</tbody></table>'
     extra = ''
     if st['terraces']:
         extra += ('<h2>التراسات الخارجية على البلازا</h2><table class="t s"><thead><tr><th>الكود</th><th>الوصف</th><th>المساحة م²</th></tr></thead><tbody>'
