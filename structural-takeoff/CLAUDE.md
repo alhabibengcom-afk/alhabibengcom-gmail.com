@@ -5,4 +5,6 @@
 - الأبعاد بالمتر، والقطر والمسافات والغطاء بالمليمتر. الأوزان بالكيلوجرام والطن.
 - كل عنصر جديد يبقى دالة `calc_<type>` في `takeoff/elements.py` ويتسجل في `CALCULATORS` و `ELEMENT_TYPES`، ومعاه اختبار بقيم محسوبة يدوياً.
 - بعد أي تعديل شغّل: `python3 -m pytest -q tests`.
-- المراحل الجاية بالترتيب: الواجهة الرسومية (PySide6)، ثم قراءة DXF (ezdxf)، ثم IFC (ifcopenshell)، ثم ملف exe.
+- الواجهة في `takeoff/gui/` (PySide6). حقول النماذج متعرفة في `gui/schema.py` (من غير Qt)، والنصوص في `gui/i18n.py`. عنصر جديد = حقوله في `ELEMENT_FIELDS`.
+- اختبارات الواجهة: `QT_QPA_PLATFORM=offscreen python3 -m pytest -q tests`.
+- المراحل الجاية بالترتيب: قراءة DXF (ezdxf)، ثم IFC (ifcopenshell)، ثم ملف exe.
