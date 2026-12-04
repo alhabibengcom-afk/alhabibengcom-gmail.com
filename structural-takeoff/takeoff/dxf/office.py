@@ -55,6 +55,8 @@ class OfficeSet:
     slab_area: float = 0.0
     slab_perimeter: float = 0.0
     slab_bbox: tuple[float, float] = (0.0, 0.0)
+    outline: list[Pt] = field(default_factory=list)                         # رؤوس حد البلاطة بالترتيب
+    opening_loops: list[list[Pt]] = field(default_factory=list)
     openings: list[tuple[float, float]] = field(default_factory=list)       # (مساحة، محيط)
     thickness: float = 0.0
     drops: list[dict] = field(default_factory=list)
@@ -242,6 +244,7 @@ def _read_concrete(sh: _Sheet, out: OfficeSet) -> None:
             out.warnings.append(f"{sh.name}: حد البلاطة مش مقفول؛ اتاخد الغلاف الخارجي.")
         x0, y0, x1, y1 = _bbox(loop)
         out.slab_area, out.slab_perimeter, out.slab_bbox = area, perim, (x1 - x0, y1 - y0)
+        out.outline = loop
         for extra in comps[1:]:
             if _length(extra) > 1:
                 out.warnings.append(f"{sh.name}: فيه خطوط حد بلاطة تانية ({_length(extra):.1f} م) ما اتحسبتش.")
@@ -258,9 +261,10 @@ def _read_concrete(sh: _Sheet, out: OfficeSet) -> None:
 
     # الفتحات
     for c in _components(sh.lines("S-OPENING")):
-        a, p, _ = _shape(c)
+        a, p, loop = _shape(c)
         if a > 0.01:
             out.openings.append((a, p))
+            out.opening_loops.append(loop)
 
     # الدروب
     thk = [((int(re.search(r"(\d+)", t).group(1)) / 1000.0), q) for t, q in tags

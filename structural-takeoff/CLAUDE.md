@@ -9,4 +9,5 @@
 - اختبارات الواجهة: `QT_QPA_PLATFORM=offscreen python3 -m pytest -q tests`.
 - قراءة DXF في `takeoff/dxf/` (ezdxf؛ layers قوالب المكتب S-COL/S-FNDN/ST-* متعرفة في `OFFICE_LAYER_ALIASES`): `reader.py` (مستطيلات/كتابة بالمتر)، `recognize.py` (layer + كتابة + يدوي، وتجميع لعناصر)، `template.py`. الشاشة في `gui/dxf_dialog.py`. رسومات الاختبار بتتولد في `tests/dxf_fixtures.py`.
 - لوحات المكتب للبوست تنشن (S-SLAB-EDGE, S-TENDON-*, S-STR-BUB ...) في `takeoff/dxf/office.py`؛ الرسومات بالمتر ومن غير $INSUNITS.
+- الرسومات التنفيذية في `takeoff/shop/`: `slab.py` (شبكة البلاطة، قص الأسياخ، أرقام الأسياخ)، `draw.py` (DXF بالمتر)، `bbs_excel.py`، والأوامر `python -m takeoff.shop slab ...`.
 - المراحل الجاية بالترتيب: IFC (ifcopenshell)، ثم ملف exe.
