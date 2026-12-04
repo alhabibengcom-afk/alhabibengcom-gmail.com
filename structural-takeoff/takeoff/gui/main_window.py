@@ -76,6 +76,7 @@ class MainWindow(QMainWindow):
             ("export", "Ctrl+E", self.on_export),
             ("import_dxf", "Ctrl+I", self.on_import_dxf),
             ("import_office", "", self.on_import_office),
+            ("import_ifc", "", self.on_import_ifc),
             ("dxf_template", "", self.on_dxf_template),
             ("slab_shop", "", self.on_slab_shop),
             ("assistant", "", self.on_assistant),
@@ -521,6 +522,29 @@ class MainWindow(QMainWindow):
         if warnings:
             QMessageBox.information(self, self.t("import_office"),
                                     self.t("office_notes") + "\n\n• " + "\n• ".join(warnings))
+
+    def on_import_ifc(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, self.t("import_ifc"), "", self.t("ifc_filter"))
+        if path:
+            self.import_ifc_path(path)
+
+    def import_ifc_path(self, path: str) -> bool:
+        try:
+            from ..ifc import ifc_to_elements, read_ifc
+            members, warnings = read_ifc(path)
+            elements, w2 = ifc_to_elements(members, self.names())
+        except ImportError:
+            QMessageBox.critical(self, self.t("import_ifc"), self.t("ifc_missing"))
+            return False
+        except (OSError, RuntimeError, ValueError) as e:
+            QMessageBox.critical(self, self.t("import_ifc"), self.t("error", e=e))
+            return False
+        if not elements:
+            QMessageBox.warning(self, self.t("import_ifc"), self.t("ifc_none"))
+            return False
+        self.import_elements(elements)
+        self.statusBar().showMessage(self.t("dxf_added", n=len(elements)) + " — " + " | ".join(warnings + w2), 15000)
+        return True
 
     def on_slab_shop(self) -> None:
         from .tools_dialogs import SlabShopDialog

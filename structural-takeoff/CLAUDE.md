@@ -14,4 +14,4 @@
 - المساعد الذكي `takeoff/assistant.py`: Ollama على سيرفر المكتب الداخلي (TAKEOFF_AI_HOST / TAKEOFF_AI_MODEL)؛ أي عنوان على النت مرفوض، وبيشرح أرقام البرنامج وما بيحسبش.
 - شاشات الأدوات في `gui/tools_dialogs.py` (لوحة التسليح، المساعد). المنطق المشترك للوحة في `shop/run.py`.
 - التوزيع في `deploy/` (سيرفر Ollama ويندوز/لينكس، إعداد أجهزة المهندسين، بناء exe بـ `takeoff.spec`).
-- المرحلة الجاية: IFC (ifcopenshell).
+- استيراد IFC في `takeoff/ifc.py` (ifcopenshell؛ IfcExtrudedAreaSolid مستطيل/مضلع، تجميع بالأبعاد). الاختبارات بتبني موديل بـ ifcopenshell.api.

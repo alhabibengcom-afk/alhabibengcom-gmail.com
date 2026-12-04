@@ -84,6 +84,11 @@ TEXTS: dict[str, tuple[str, str]] = {
                 "The assistant explains the program's numbers and does not calculate. Data goes to the office's "
                 "internal server only."),
     "ai_no_result": ("احسب المشروع الأول (ضيف عناصر وصلّح الأخطاء).", "Calculate the project first."),
+    "import_ifc": ("استيراد IFC…", "Import IFC…"),
+    "ifc_filter": ("موديل IFC (*.ifc)", "IFC model (*.ifc)"),
+    "ifc_none": ("ما اتلقاش في الموديل أعمدة أو كمرات أو بلاطات أو قواعد أو حوائط بأجسام بسيطة.",
+                 "No columns, beams, slabs, footings or walls with simple solids found."),
+    "ifc_missing": ("مكتبة ifcopenshell مش متثبتة: pip install ifcopenshell", "ifcopenshell is not installed."),
     "import_office": ("لوحات المكتب (بوست تنشن)…", "Office sheets (PT)…"),
     "office_none": ("ما اتلقاش في اللوحات أي عنصر (S-SLAB-EDGE أو S-TENDON-*).",
                     "No elements found in the sheets (S-SLAB-EDGE or S-TENDON-*)."),
