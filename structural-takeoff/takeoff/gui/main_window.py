@@ -73,6 +73,8 @@ class MainWindow(QMainWindow):
             ("save", QKeySequence.Save, self.on_save),
             ("save_as", QKeySequence.SaveAs, self.on_save_as),
             ("export", "Ctrl+E", self.on_export),
+            ("import_dxf", "Ctrl+I", self.on_import_dxf),
+            ("dxf_template", "", self.on_dxf_template),
             ("language", "Ctrl+L", self.on_toggle_language),
         ):
             a = QAction(self.t(key), self)
@@ -484,6 +486,42 @@ class MainWindow(QMainWindow):
             return False
         self.statusBar().showMessage(self.t("exported", p=path), 5000)
         return True
+
+    def on_import_dxf(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, self.t("import_dxf"), "", self.t("dxf_filter"))
+        if not path:
+            return
+        from .dxf_dialog import DxfImportDialog
+        try:
+            dlg = DxfImportDialog(path, self.names(), self.lang, self)
+        except ValueError as e:
+            QMessageBox.critical(self, self.t("import_dxf"), self.t("error", e=e))
+            return
+        if dlg.exec():
+            self.import_elements(dlg.elements())
+
+    def import_elements(self, elements: list[dict]) -> None:
+        if not elements:
+            return
+        self.project["elements"].extend(elements)
+        self.current = len(self.project["elements"]) - len(elements)
+        self.refresh_element_list()
+        self.changed()
+        self.statusBar().showMessage(self.t("dxf_added", n=len(elements)), 8000)
+
+    def on_dxf_template(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(self, self.t("dxf_template"),
+                                              os.path.join(os.path.expanduser("~"), "takeoff-template.dxf"),
+                                              self.t("dxf_filter"))
+        if not path:
+            return
+        from ..dxf.template import write_template
+        try:
+            write_template(path if path.lower().endswith(".dxf") else path + ".dxf")
+        except (OSError, ValueError) as e:
+            QMessageBox.critical(self, self.t("dxf_template"), self.t("error", e=e))
+            return
+        self.statusBar().showMessage(self.t("saved", p=path), 5000)
 
     def on_toggle_language(self) -> None:
         self.lang = "en" if self.lang == "ar" else "ar"

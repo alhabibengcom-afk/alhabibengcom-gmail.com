@@ -184,3 +184,63 @@ def test_open_example_save_and_export(win, tmp_path):
     win2.open_path(db)
     assert win2.result.steel_total == pytest.approx(expected)
     win2.close()
+
+
+# ------------------------------------------------------------------ استيراد DXF
+from dxf_fixtures import build_plan  # noqa: E402
+from takeoff.gui.dxf_dialog import DxfImportDialog  # noqa: E402
+
+
+@pytest.fixture
+def dlg(app, tmp_path):
+    d = DxfImportDialog(build_plan(str(tmp_path / "plan.dxf")), [], "ar")
+    yield d
+    d.close()
+
+
+def test_dxf_dialog_auto_recognition(dlg):
+    names = {e["name"]: e for e in dlg.elements()}
+    assert names["C1"]["count"] == 6 and names["F1"]["count"] == 2
+    assert dlg.tbl_groups.rowCount() == len(names)
+    assert dlg.tbl_layers.rowCount() == 4            # 0, FRAME, S-FOOTING, STR
+    assert "30x70" in dlg.info.text()
+
+
+def test_dxf_dialog_layer_map_and_text_toggle(dlg):
+    dlg.use_text.setChecked(False)
+    dlg.set_layer_kind("STR", "column")               # بيشغّل التعرف تاني
+    kinds = {e["name"]: e["count"] for e in dlg.elements()}
+    assert kinds.get("C?25x50") == 1 and "C1" not in kinds
+
+
+def test_dxf_dialog_manual_survives_rerun(dlg):
+    frame = next(c.rect.id for c in dlg.cands if c.rect.layer == "FRAME")
+    dlg.select_ids({frame})
+    assert dlg.selected_ids() == {frame}
+    assert dlg.assign_selected("slab", "S1") == 1
+    dlg.run_recognition()
+    assert any(e["name"] == "S1" and e["source"]["method"] == ["manual"] for e in dlg.elements())
+    dlg.select_ids({frame})
+    dlg.assign_selected(None, None)
+    assert not any(e["name"] == "S1" for e in dlg.elements())
+
+
+def test_dxf_dialog_units_change(dlg):
+    dlg.units.setCurrentIndex(dlg.units.findData("mm"))
+    # بالمليمتر الأعمدة 25×50 مم أصغر من أقل ضلع (5 سم) فبتتشال، والكتابة C1 ما تروحش لإطار اللوحة
+    assert not any(e["name"] == "C1" for e in dlg.elements())
+    assert all(e["type"] != "column" for e in dlg.elements())
+    dlg.units.setCurrentIndex(dlg.units.findData("cm"))
+    assert next(e for e in dlg.elements() if e["name"] == "C1")["b"] == pytest.approx(0.25)
+
+
+def test_import_elements_into_window(win, dlg):
+    win.add_element("column")                         # C1 موجود قبل كده في المشروع
+    dlg2 = DxfImportDialog(dlg.path, win.names(), "ar")
+    win.import_elements(dlg2.elements())
+    names = win.names()
+    assert len(names) == len(set(names))
+    win.recalculate()
+    assert win.result is not None and win.result.steel_total > 0
+    assert win.list.count() == len(names)
+    dlg2.close()

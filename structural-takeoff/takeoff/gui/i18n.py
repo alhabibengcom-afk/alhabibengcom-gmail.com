@@ -51,6 +51,42 @@ TEXTS: dict[str, tuple[str, str]] = {
     "cannot_export": ("صلّح الأخطاء الأول قبل التصدير.", "Fix the errors before exporting."),
     "disclaimer": ("الحصر للمساعدة والمراجعة، ولازم يراجعه ويعتمده مهندس مسؤول.",
                    "For assistance and review only; must be checked by a responsible engineer."),
+    "import_dxf": ("استيراد DXF…", "Import DXF…"),
+    "dxf_template": ("قالب DXF…", "DXF template…"),
+    "dxf_filter": ("رسمة AutoCAD (*.dxf)", "AutoCAD drawing (*.dxf)"),
+    "dxf_title": ("استيراد من رسمة", "Import from drawing"),
+    "dxf_units": ("وحدة الرسمة", "Drawing units"),
+    "dxf_m_layers": ("1) الـ layers: اربط كل layer بنوع عنصر", "1) Layers: map each layer to an element type"),
+    "dxf_layer": ("Layer", "Layer"),
+    "dxf_rects": ("مستطيلات", "Rectangles"),
+    "dxf_m_text": ("2) الكتابة على الرسمة (C1، F2، B3، S1)", "2) Labels on the drawing (C1, F2, B3, S1)"),
+    "dxf_use_text": ("استخدم الكتابة في التعرف", "Use labels for recognition"),
+    "dxf_rerun": ("تعرّف تلقائي تاني", "Re-run recognition"),
+    "dxf_m_manual": ("3) يدوي: حدد بالماوس على الرسمة", "3) Manual: select on the drawing"),
+    "dxf_selected": ("المحدد: {n} مستطيل", "Selected: {n} rectangle(s)"),
+    "dxf_assign": ("تعيين للمحدد", "Assign to selection"),
+    "dxf_unassign": ("إلغاء التعيين", "Unassign"),
+    "dxf_found": ("العناصر اللي اتعرف عليها", "Recognized elements"),
+    "dxf_dims": ("الأبعاد", "Size"),
+    "dxf_method": ("الطريقة", "Method"),
+    "dxf_add": ("ضيف للمشروع", "Add to project"),
+    "cancel": ("إلغاء", "Cancel"),
+    "dxf_summary": ("الوحدة: {units} | مستطيلات: {total} | اتعرف عليها: {assigned} "
+                    "(layer: {layer}، كتابة: {text}، الاتنين: {both}، يدوي: {manual})",
+                    "Units: {units} | rectangles: {total} | recognized: {assigned} "
+                    "(layer: {layer}, label: {text}, both: {both}, manual: {manual})"),
+    "dxf_hint": ("اسحب بالماوس لتحديد أكتر من مستطيل، والعجلة للتكبير، ودبل كليك لعرض الرسمة كلها. "
+                 "الأبعاد والعدد من الرسمة؛ التسليح والارتفاعات والأعماق قيم افتراضية لازم تراجعها بعد الإضافة. "
+                 "بيتقري بس المستطيلات المقفولة (Polyline)؛ المستطيل المرسوم بـ 4 خطوط منفصلة مش بيتقري. "
+                 "ملفات DWG لازم تتحفظ DXF من AutoCAD الأول.",
+                 "Drag to select, wheel to zoom, double-click to fit. Size and count come from the drawing; "
+                 "reinforcement, heights and depths are defaults to review after adding. Only closed polylines "
+                 "are read (rectangles drawn as 4 separate lines are not). Save DWG files as DXF first."),
+    "dxf_added": ("اتضاف {n} عنصر من الرسمة — راجع التسليح والارتفاعات", "Added {n} element(s) — review reinforcement and heights"),
+    "src_layer": ("layer", "layer"),
+    "src_text": ("كتابة", "label"),
+    "src_layer+text": ("layer + كتابة", "layer + label"),
+    "src_manual": ("يدوي", "manual"),
 }
 
 ELEMENT_NAMES = {
