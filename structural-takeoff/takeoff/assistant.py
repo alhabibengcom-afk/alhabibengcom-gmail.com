@@ -63,29 +63,57 @@ def project_context(res: TakeoffResult) -> str:
     return "\n".join(out)
 
 
-def ask(question: str, context: str, model: str = DEFAULT_MODEL, host: str = DEFAULT_HOST) -> str:
+def _request(host: str, path: str, body: dict | None = None, timeout: float = TIMEOUT) -> dict:
     _check_local(host)
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(host.rstrip("/") + path, data=data, headers={"Content-Type": "application/json"})
+    # من غير بروكسي: الطلب لجهاز داخل المكتب بس
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=timeout) as r:
+            return json.load(r)
+    except OSError as e:
+        raise RuntimeError(f"Ollama مش شغال على {host} ({e}). شغّله على السيرفر وحمّل الموديل.") from e
+
+
+def ask(question: str, context: str, model: str = DEFAULT_MODEL, host: str = DEFAULT_HOST) -> str:
     body = {"model": model, "stream": False, "options": {"temperature": 0.2},
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": f"بيانات المشروع:\n{context}\n\nالسؤال: {question}"}]}
-    req = urllib.request.Request(host.rstrip("/") + "/api/chat", data=json.dumps(body).encode(),
-                                 headers={"Content-Type": "application/json"})
-    # من غير بروكسي: الطلب للجهاز نفسه بس
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with opener.open(req, timeout=TIMEOUT) as r:
-            return json.load(r)["message"]["content"].strip()
-    except OSError as e:
-        raise RuntimeError(f"Ollama مش شغال على {host} ({e}). شغّله على السيرفر وحمّل الموديل: ollama pull {model}") from e
+        return _request(host, "/api/chat", body)["message"]["content"].strip()
+    except RuntimeError as e:
+        raise RuntimeError(f"{e} (ollama pull {model})") from e
+
+
+def check_server(host: str = DEFAULT_HOST, model: str = DEFAULT_MODEL) -> tuple[bool, str]:
+    """الاتصال بالسيرفر ووجود الموديل عليه."""
+    try:
+        tags = _request(host, "/api/tags", timeout=10)
+    except (ValueError, RuntimeError) as e:
+        return False, str(e)
+    names = [m.get("name", "") for m in tags.get("models", [])]
+    base = model if ":" in model else model + ":latest"
+    if model in names or base in names:
+        return True, f"السيرفر {host} شغال والموديل {model} موجود."
+    return False, (f"السيرفر {host} شغال، بس الموديل {model} مش متحمل عليه. على السيرفر: ollama pull {model}"
+                   f"\nالموجود: {', '.join(names) or 'مفيش'}")
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="takeoff.assistant")
-    ap.add_argument("project", help="ملف مشروع JSON")
-    ap.add_argument("question")
+    ap.add_argument("project", nargs="?", help="ملف مشروع JSON")
+    ap.add_argument("question", nargs="?")
+    ap.add_argument("--check", action="store_true", help="اختبار الاتصال بسيرفر المكتب ووجود الموديل")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--host", default=DEFAULT_HOST)
     a = ap.parse_args(argv)
+    if a.check:
+        ok, msg = check_server(a.host, a.model)
+        print(msg, file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
+    if not (a.project and a.question):
+        ap.error("محتاج ملف المشروع والسؤال (أو --check)")
     with open(a.project, encoding="utf-8") as f:
         ctx = project_context(run(json.load(f)))
     try:

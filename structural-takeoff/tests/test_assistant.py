@@ -18,6 +18,13 @@ def fake_ollama():
     seen = {}
 
     class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            data = json.dumps({"models": [{"name": "qwen2.5:7b"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_POST(self):
             seen["path"] = self.path
             seen["body"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -66,3 +73,13 @@ def test_refuses_remote_host_and_reports_missing_server():
 def test_office_lan_hosts_allowed(host):
     from takeoff.assistant import _check_local
     _check_local(host)          # من غير استثناء
+
+
+def test_check_server(fake_ollama, capsys):
+    from takeoff.assistant import check_server
+    host, _ = fake_ollama
+    assert check_server(host, "qwen2.5:7b")[0]
+    ok, msg = check_server(host, "qwen2.5:14b")
+    assert not ok and "ollama pull qwen2.5:14b" in msg
+    assert main(["--check", "--host", host, "--model", "qwen2.5:7b"]) == 0
+    assert not check_server("http://127.0.0.1:9")[0]

@@ -77,6 +77,8 @@ class MainWindow(QMainWindow):
             ("import_dxf", "Ctrl+I", self.on_import_dxf),
             ("import_office", "", self.on_import_office),
             ("dxf_template", "", self.on_dxf_template),
+            ("slab_shop", "", self.on_slab_shop),
+            ("assistant", "", self.on_assistant),
             ("language", "Ctrl+L", self.on_toggle_language),
         ):
             a = QAction(self.t(key), self)
@@ -519,6 +521,20 @@ class MainWindow(QMainWindow):
         if warnings:
             QMessageBox.information(self, self.t("import_office"),
                                     self.t("office_notes") + "\n\n• " + "\n• ".join(warnings))
+
+    def on_slab_shop(self) -> None:
+        from .tools_dialogs import SlabShopDialog
+        SlabShopDialog(self.lang, self.project.get("code", ""), float(self.project.get("concrete_strength") or 35),
+                       float(self.project.get("fy") or 0), self).exec()
+
+    def on_assistant(self) -> None:
+        self.recalculate()
+        if self.result is None:
+            QMessageBox.warning(self, self.t("assistant"), self.t("ai_no_result"))
+            return
+        from ..assistant import project_context
+        from .tools_dialogs import AssistantDialog
+        AssistantDialog(project_context(self.result), self.lang, self).exec()
 
     def import_elements(self, elements: list[dict]) -> None:
         if not elements:

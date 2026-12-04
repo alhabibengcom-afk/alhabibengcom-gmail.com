@@ -261,3 +261,36 @@ def test_office_pt_slab_survives_editor(win):
     e = win.result.elements[0]
     assert e.qty("rc") == pytest.approx(198 * 0.22 + 9 * 0.23) and e.qty("chairs") == 19
     assert win.project["elements"][0]["tendons"][0]["id"] == "X-01"
+
+
+def test_slab_shop_dialog(app, tmp_path):
+    import ezdxf
+    from takeoff.gui.tools_dialogs import SlabShopDialog
+    doc = ezdxf.new(setup=False)
+    pts = [(0, 0), (10, 0), (10, 6), (0, 6)]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        doc.modelspace().add_line(a, b, dxfattribs={"layer": "S-SLAB-EDGE"})
+    src = tmp_path / "S-01.dxf"
+    doc.saveas(src)
+    d = SlabShopDialog("ar", "ECP", 30, 400)
+    d.files.addItem(str(src))
+    d.layers.setCurrentIndex(d.layers.findData("B"))
+    r = d.run_to(str(tmp_path / "out.dxf"))
+    assert r.code_name == "ECP 203-2020" and len(r.items) == 2
+    assert (tmp_path / "out.dxf").exists() and (tmp_path / "out-BBS.xlsx").exists()
+
+
+def test_assistant_dialog_runs_in_background(app):
+    from takeoff.gui.tools_dialogs import AssistantDialog
+    d = AssistantDialog("ctx", "ar")
+    d.host.setText("http://8.8.8.8:11434")       # مرفوض قبل أي اتصال
+    d.question.setText("سؤال")
+    d.ask()
+    assert not d.ask_btn.isEnabled()
+    d.thread.wait(5000)
+    app.processEvents()
+    assert d.ask_btn.isEnabled() and "سيرفر المكتب الداخلي" in d.answer.toPlainText()
+
+
+def test_toolbar_has_new_tools(win):
+    assert {"slab_shop", "assistant"} <= set(win._actions)

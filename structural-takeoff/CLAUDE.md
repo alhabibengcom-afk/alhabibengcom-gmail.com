@@ -12,4 +12,6 @@
 - الرسومات التنفيذية في `takeoff/shop/`: `slab.py` (شبكة البلاطة، قص الأسياخ، أرقام الأسياخ)، `draw.py` (DXF بالمتر)، `bbs_excel.py`، والأوامر `python -m takeoff.shop slab ...`.
 - مراجعة تفاصيل التسليح على الكود في `takeoff/checks.py` (القيم والمراجع في `codes.py`: `DETAIL_ECP`/`DETAIL_ACI`). قيم ECP كلها verified=False لحد ما توصل نسخة سليمة من الكود.
 - المساعد الذكي `takeoff/assistant.py`: Ollama على سيرفر المكتب الداخلي (TAKEOFF_AI_HOST / TAKEOFF_AI_MODEL)؛ أي عنوان على النت مرفوض، وبيشرح أرقام البرنامج وما بيحسبش.
-- المراحل الجاية بالترتيب: IFC (ifcopenshell)، ثم ملف exe.
+- شاشات الأدوات في `gui/tools_dialogs.py` (لوحة التسليح، المساعد). المنطق المشترك للوحة في `shop/run.py`.
+- التوزيع في `deploy/` (سيرفر Ollama ويندوز/لينكس، إعداد أجهزة المهندسين، بناء exe بـ `takeoff.spec`).
+- المرحلة الجاية: IFC (ifcopenshell).
