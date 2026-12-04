@@ -2,6 +2,7 @@
 
     python -m takeoff.dxf scan plan.dxf [--units cm] [--map "ACOL=column"] [--to-project p.json]
     python -m takeoff.dxf template office-template.dxf [--units mm]
+    python -m takeoff.dxf office S-MA1-01.dxf S-MA1-08.dxf ... [--units m] [--to-project p.json]
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from ..elements import ELEMENT_TYPES
 from ..gui.schema import new_project
 from .reader import UNIT_SCALES, read_dxf
 from .recognize import DEFAULT_LAYER_MAP, group_candidates, groups_to_elements, recognize, summary
+from .office import office_to_elements, read_office_set
 from .template import write_template
 
 
@@ -28,8 +30,14 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("template", help="اعمل قالب DXF بالـ layers القياسية")
     t.add_argument("file")
     t.add_argument("--units", default="mm", choices=list(UNIT_SCALES))
+    o = sub.add_parser("office", help="لوحات المكتب: أبعاد خرسانة + كابلات بوست تنشن")
+    o.add_argument("files", nargs="+")
+    o.add_argument("--units", choices=list(UNIT_SCALES))
+    o.add_argument("--to-project", help="اكتب ملف مشروع JSON بالعناصر")
     args = ap.parse_args(argv)
 
+    if args.cmd == "office":
+        return _office(args)
     try:
         if args.cmd == "template":
             write_template(args.file, args.units)
@@ -59,12 +67,40 @@ def main(argv: list[str] | None = None) -> int:
     for w in d.warnings + warnings:
         print(f"  ⚠️ {w}")
     if args.to_project:
-        p = new_project()
-        p["name"] = f"حصر من {args.file}"
-        p["elements"] = elements
-        with open(args.to_project, "w", encoding="utf-8") as f:
-            json.dump(p, f, ensure_ascii=False, indent=2)
-        print(f"اتكتب المشروع: {args.to_project} (راجع التسليح والارتفاعات، دي قيم افتراضية)")
+        _write_project(args.to_project, f"حصر من {args.file}", elements)
+    return 0
+
+
+def _write_project(path: str, title: str, elements: list[dict]) -> None:
+    p = new_project()
+    p["name"] = title
+    p["elements"] = elements
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(p, f, ensure_ascii=False, indent=2)
+    print(f"اتكتب المشروع: {path} (راجع التسليح والارتفاعات، دي قيم افتراضية)")
+
+
+def _office(args) -> int:
+    try:
+        s = read_office_set(args.files, args.units)
+        elements, warnings = office_to_elements(s, [])
+    except (ValueError, OSError) as e:
+        print(f"خطأ: {e}", file=sys.stderr)
+        return 1
+    print(f"اللوحات: {len(s.sheets)} | الوحدة: {s.units}")
+    if s.slab_area:
+        print(f"  بلاطة {s.slab_name}: مساحة {s.slab_area:.1f} م² − فتحات {sum(a for a, _ in s.openings):.1f} م²، "
+              f"سمك {s.thickness * 1000:.0f} مم، دروب {len(s.drops)}")
+    if s.tendons:
+        sm = sum(t.length * t.strands for t in s.tendons)
+        print(f"  كابلات: {len(s.tendons)} ({s.system or '؟'}، Ø{s.strand or '؟'})، أسلاك×طول {sm:.0f} م، "
+              f"كراسي {s.chairs}")
+    for el in elements:
+        print(f"  {el['name']:<18} {ELEMENT_TYPES[el['type']]:<16} × {el.get('count', 1)}")
+    for w in warnings:
+        print(f"  ⚠️ {w}")
+    if args.to_project:
+        _write_project(args.to_project, f"حصر {s.slab_name or 'لوحات المكتب'}", elements)
     return 0
 
 

@@ -75,6 +75,7 @@ class MainWindow(QMainWindow):
             ("save_as", QKeySequence.SaveAs, self.on_save_as),
             ("export", "Ctrl+E", self.on_export),
             ("import_dxf", "Ctrl+I", self.on_import_dxf),
+            ("import_office", "", self.on_import_office),
             ("dxf_template", "", self.on_dxf_template),
             ("language", "Ctrl+L", self.on_toggle_language),
         ):
@@ -500,6 +501,24 @@ class MainWindow(QMainWindow):
             return
         if dlg.exec():
             self.import_elements(dlg.elements())
+
+    def on_import_office(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(self, self.t("import_office"), "", self.t("dxf_filter"))
+        if not paths:
+            return
+        from ..dxf.office import office_to_elements, read_office_set
+        try:
+            elements, warnings = office_to_elements(read_office_set(paths), self.names())
+        except (ValueError, OSError) as e:
+            QMessageBox.critical(self, self.t("import_office"), self.t("error", e=e))
+            return
+        if not elements:
+            QMessageBox.warning(self, self.t("import_office"), self.t("office_none"))
+            return
+        self.import_elements(elements)
+        if warnings:
+            QMessageBox.information(self, self.t("import_office"),
+                                    self.t("office_notes") + "\n\n• " + "\n• ".join(warnings))
 
     def import_elements(self, elements: list[dict]) -> None:
         if not elements:

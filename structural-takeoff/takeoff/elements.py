@@ -243,19 +243,26 @@ def calc_beam(spec: dict, settings: Settings) -> ElementResult:
 def calc_slab(spec: dict, settings: Settings) -> ElementResult:
     name = spec.get("name", "بلاطة")
     n = _int(spec, "count", name, 1)
-    lx, ly, t = (_num(spec, k, name) for k in ("lx", "ly", "thickness"))
+    t = _num(spec, "thickness", name)
+    lx, ly, area, perim = _slab_outline(spec, name)
     cover = settings.covers[COVER_GROUP["slab"]]
     hooks = bool(spec.get("end_hooks", True))
 
     r = ElementResult(name, "slab", n)
+    drop_vol, drop_side = _drops(spec, name, t)
     r.quantities += [
-        Quantity("rc", "خرسانة مسلحة بلاطات", "m³", lx * ly * t * n),
-        Quantity("form", "شدات بلاطات (قاع)", "m²", lx * ly * n),
+        Quantity("rc", "خرسانة مسلحة بلاطات", "m³", (area * t + drop_vol) * n),
+        Quantity("form", "شدات بلاطات (قاع)", "m²", area * n),
     ]
     if spec.get("edge_formwork"):
-        r.quantities.append(Quantity("form", "شدات حواف البلاطات", "m²", 2 * (lx + ly) * t * n))
-    r.bars += _mesh(name, "B", "شبكة سفلية", spec["bottom"] if "bottom" in spec else {}, lx, ly, cover, n,
-                    settings, top=False, hooks=hooks)
+        r.quantities.append(Quantity("form", "شدات حواف البلاطات", "m²", perim * t * n))
+    if drop_side:
+        r.quantities.append(Quantity("form", "شدات جوانب الدروب", "m²", drop_side * n))
+    if (spec.get("bottom") or spec.get("top")) and not (lx and ly):
+        raise ValueError(f"العنصر {name}: الشبكة محتاجة lx و ly")
+    if lx and ly:
+        r.bars += _mesh(name, "B", "شبكة سفلية", spec["bottom"] if "bottom" in spec else {}, lx, ly, cover, n,
+                        settings, top=False, hooks=hooks)
     if spec.get("top"):
         r.bars += _mesh(name, "T", "شبكة علوية", spec["top"], lx, ly, cover, n, settings, top=True, hooks=hooks)
     r.bars += _extra_bars(name, spec, n, settings)
@@ -435,11 +442,44 @@ def calc_ribbed_slab(spec: dict, settings: Settings) -> ElementResult:
     return r
 
 
+def _slab_outline(spec: dict, name: str) -> tuple[float, float, float, float]:
+    """أبعاد البلاطة: lx و ly، أو مساحة ومحيط لبلاطة غير منتظمة (من رسمة مثلاً)."""
+    if spec.get("area"):
+        area = _num(spec, "area", name)
+        perim = _num(spec, "perimeter", name)
+        lx = float(spec.get("lx") or 0)
+        ly = float(spec.get("ly") or 0)
+        return lx, ly, area, perim
+    lx, ly = _num(spec, "lx", name), _num(spec, "ly", name)
+    return lx, ly, lx * ly, 2 * (lx + ly)
+
+
+def _drops(spec: dict, name: str, t: float) -> tuple[float, float]:
+    """الدروب بانل: الخرسانة الزيادة تحت البلاطة وشدات جوانبها (القاع محسوب مع البلاطة)."""
+    vol = side = 0.0
+    for i, d in enumerate(spec.get("drops") or [], 1):
+        dn = f"{name} دروب {i}"
+        dt = _num(d, "thickness", dn)
+        if d.get("area"):
+            d_area, d_perim = _num(d, "area", dn), _num(d, "perimeter", dn)
+        else:
+            dl, db = _num(d, "lx", dn), _num(d, "ly", dn)
+            d_area, d_perim = dl * db, 2 * (dl + db)
+        extra = dt - t
+        if extra <= 0:
+            raise ValueError(f"العنصر {name}: سمك الدروب {i} لازم يكون أكبر من سمك البلاطة")
+        k = _int(d, "count", name, 1)
+        vol += k * d_area * extra
+        side += k * d_perim * extra
+    return vol, side
+
+
 def calc_pt_slab(spec: dict, settings: Settings) -> ElementResult:
     """بلاطة بوست تنشن: خرسانة، شدات، كابلات، مراسي، دكت، كراسي، وحديد عادي."""
     name = spec.get("name", "بلاطة بوست تنشن")
     n = _int(spec, "count", name, 1)
-    lx, ly, t = (_num(spec, k, name) for k in ("lx", "ly", "thickness"))
+    t = _num(spec, "thickness", name)
+    lx, ly, area, perim = _slab_outline(spec, name)
     system = spec.get("system", "unbonded")
     if system not in ("unbonded", "bonded"):
         raise ValueError(f"العنصر {name}: نظام الشد لازم يكون unbonded أو bonded")
@@ -454,31 +494,56 @@ def calc_pt_slab(spec: dict, settings: Settings) -> ElementResult:
     live_ends = 2 if double else 1
 
     r = ElementResult(name, "pt_slab", n)
+    drop_vol, drop_side = _drops(spec, name, t)
     r.quantities += [
-        Quantity("rc", "خرسانة مسلحة بلاطات بوست تنشن", "m³", lx * ly * t * n),
-        Quantity("form", "شدات بلاطات (قاع)", "m²", lx * ly * n),
+        Quantity("rc", "خرسانة مسلحة بلاطات بوست تنشن", "m³", (area * t + drop_vol) * n),
+        Quantity("form", "شدات بلاطات (قاع)", "m²", area * n),
     ]
     if spec.get("edge_formwork", True):
-        r.quantities.append(Quantity("form", "شدات حواف البلاطات", "m²", 2 * (lx + ly) * t * n))
+        r.quantities.append(Quantity("form", "شدات حواف البلاطات", "m²", perim * t * n))
+    if drop_side:
+        r.quantities.append(Quantity("form", "شدات جوانب الدروب", "m²", drop_side * n))
 
     strand_len = live = dead = duct = chairs = 0.0
     tendons_total = 0
-    for key, length in (("tendons_x", lx), ("tendons_y", ly)):
-        td = spec.get(key) or {}
-        nt = _int(td, "n", name, 0) if td.get("n") else 0
-        if not nt:
-            continue
-        ns = _int(td, "strands", name)
-        tendons_total += nt
-        strand_len += nt * ns * (length + live_ends * allowance)
-        units = nt * ns if system == "unbonded" else nt      # مرساة لكل كابل مفرد أو لكل مجموعة
-        live += units * live_ends
-        dead += units * (2 - live_ends)
-        if system == "bonded":
-            duct += nt * length
-        chairs += nt * (math.floor(length / chair_sp + 1e-9) + 1)
+    tendon_list = spec.get("tendons")
+    if tendon_list:
+        # كابلات بأطوالها من الرسمة: {id, length, strands, live_ends}
+        for i, td in enumerate(tendon_list, 1):
+            tid = td.get("id") or str(i)
+            length, ns = _num(td, "length", f"{name} {tid}"), _int(td, "strands", f"{name} {tid}")
+            le = _int(td, "live_ends", f"{name} {tid}", 1)
+            if le not in (1, 2):
+                raise ValueError(f"العنصر {name}: الكابل {tid}: الأطراف الحية 1 أو 2")
+            tendons_total += 1
+            strand_len += ns * (length + le * allowance)
+            units = ns if system == "unbonded" else 1
+            live += units * le
+            dead += units * (2 - le)
+            if system == "bonded":
+                duct += length
+            chairs += math.floor(length / chair_sp + 1e-9) + 1
+    else:
+        for key, length in (("tendons_x", lx), ("tendons_y", ly)):
+            td = spec.get(key) or {}
+            nt = _int(td, "n", name, 0) if td.get("n") else 0
+            if not nt:
+                continue
+            if not length:
+                raise ValueError(f"العنصر {name}: لازم lx و ly لحساب الكابلات بالعدد")
+            ns = _int(td, "strands", name)
+            tendons_total += nt
+            strand_len += nt * ns * (length + live_ends * allowance)
+            units = nt * ns if system == "unbonded" else nt      # مرساة لكل كابل مفرد أو لكل مجموعة
+            live += units * live_ends
+            dead += units * (2 - live_ends)
+            if system == "bonded":
+                duct += nt * length
+            chairs += nt * (math.floor(length / chair_sp + 1e-9) + 1)
     if not tendons_total:
         raise ValueError(f"العنصر {name}: لازم يكون فيه كابلات في اتجاه واحد على الأقل")
+    if spec.get("chairs") is not None:          # عدد الكراسي من الرسمة
+        chairs = _int(spec, "chairs", name, 0)
 
     sys_txt = "غير مترابط" if system == "unbonded" else "مترابط"
     r.quantities += [
@@ -490,6 +555,8 @@ def calc_pt_slab(spec: dict, settings: Settings) -> ElementResult:
     if duct:
         r.quantities.append(Quantity("duct", "دكت (Duct) للكابلات المترابطة", "m", duct * n))
 
+    if (spec.get("bottom") or spec.get("top")) and not (lx and ly):
+        raise ValueError(f"العنصر {name}: الشبكة محتاجة lx و ly")
     cover = settings.covers[COVER_GROUP["pt_slab"]]
     for key, prefix, desc, top in (("bottom", "B", "شبكة سفلية", False), ("top", "T", "شبكة علوية", True)):
         if spec.get(key):

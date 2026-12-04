@@ -244,3 +244,20 @@ def test_import_elements_into_window(win, dlg):
     assert win.result is not None and win.result.steel_total > 0
     assert win.list.count() == len(names)
     dlg2.close()
+
+
+def test_office_pt_slab_survives_editor(win):
+    """بلاطة من لوحات المكتب (مساحة + كابلات بالطول) تفضل زي ما هي بعد ما تتفتح في المحرر."""
+    el = new_element("pt_slab", [])
+    for k in ("lx", "ly", "tendons_x", "tendons_y", "anchor_zone", "bottom"):
+        el.pop(k, None)
+    el.update({"name": "بلاطة T-1", "area": 198.0, "perimeter": 66.0, "thickness": 0.22,
+               "drops": [{"lx": 3, "ly": 3, "thickness": 0.45}],
+               "tendons": [{"id": "X-01", "length": 20, "strands": 3, "live_ends": 1}], "chairs": 19})
+    win.import_elements([el])
+    win.list.setCurrentRow(0)
+    win.recalculate()
+    assert win.error is None, win.error
+    e = win.result.elements[0]
+    assert e.qty("rc") == pytest.approx(198 * 0.22 + 9 * 0.23) and e.qty("chairs") == 19
+    assert win.project["elements"][0]["tendons"][0]["id"] == "X-01"

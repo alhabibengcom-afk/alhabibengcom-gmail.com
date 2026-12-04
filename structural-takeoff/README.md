@@ -18,6 +18,7 @@
 | الإدخال: ملف JSON وسطر أوامر | ✅ |
 | واجهة رسومية للإدخال اليدوي (عربي/إنجليزي) | ✅ |
 | قراءة رسومات AutoCAD (DXF) بـ 3 طرق: layers، الكتابة، والتحديد اليدوي | ✅ |
+| قراءة لوحات المكتب للبوست تنشن (خرسانة + كابلات + أعمدة + كمرات) | ✅ |
 | قراءة موديلات Revit (IFC) | ⏳ |
 | ملف exe لويندوز | ⏳ |
 
@@ -68,6 +69,36 @@ python -m takeoff.dxf scan plan.dxf --units cm --map "ACOL=column" --to-project 
 python -m takeoff.dxf template office-template.dxf      # قالب المكتب
 ```
 
+### لوحات المكتب (بلاطات بوست تنشن)
+
+من الواجهة: **لوحات المكتب (بوست تنشن)…**، واختار كل لوحات البلاطة مرة واحدة: لوحة أبعاد الخرسانة ولوحات الكابلات.
+البرنامج بيطلّع منها عنصر بلاطة بوست تنشن بحصرها كامل، والأعمدة متجمعة حسب المقاس، والكمرات. أي ملف متكرر بيتساب.
+
+| من فين | البرنامج بيقرا |
+|---|---|
+| لوحة أبعاد الخرسانة | حد البلاطة (`S-SLAB-EDGE`) بمساحته ومحيطه الحقيقيين حتى لو فيه أقواس |
+| | الفتحات (`S-OPENING`) بتتخصم، ومحيطها بيتضاف للشدات |
+| | الدروب (`S-DROP`) وسمكها من `DROP t=450` |
+| | الأعمدة من التهشير (`S-COLS-FILL`) حتى المايلة، والكمرات من الخطين المتوازيين (`S-BEAM`) ومقاسها من `B1 (250x700)` |
+| | سمك البلاطة من `SLAB t=220` |
+| لوحات الكابلات | طول كل كابل (`S-TENDON-*`) |
+| | عدد الأسلاك من الدايرة (`S-STR-BUB`)، ورقم الكابل (`S-TID-TAG`) |
+| | الطرف الحي (الدايرة)، والكابل اللي فيه دايرتين بيتحسب شد من الطرفين |
+| | الكراسي من الشُرط على الكابل |
+| | نظام الشد (مترابط/غير مترابط) وقطر السلك من الملاحظات |
+
+```bash
+python -m takeoff.dxf office S-MA1-01.dxf S-MA1-07.dxf S-MA1-08.dxf S-MA1-09.dxf S-MA1-10.dxf --to-project ma1.json
+```
+
+**لازم تراجع:** ارتفاع الأعمدة وتسليحها، وتسليح الكمرات، وحديد البلاطة. ولو وحدة الرسمة مش مكتوبة في الملف، البرنامج بيفترضها متر لو الرسمة أصغر من 1000 وحدة.
+
+**لسه ما بيتقريش:**
+- الحوائط (`S-WALL`)؛ البرنامج بيطلّع طول خطوطها بس كتنبيه.
+- لوحة التفاصيل؛ كابلات من غير دواير أسلاك ما بتتحسبش.
+- الحقن، وزيادة طول الكابل من الانحناء الرأسي.
+- لو الشُرط وأرقام ارتفاع الكراسي مختلفين في العدد، العدد بيتحسب من الشُرط وبيطلع تنبيه.
+
 ### سطر الأوامر
 
 ```bash
@@ -106,7 +137,7 @@ python -m takeoff --load villa.takeoff -o villa.xlsx                 # افتح 
 | `wall` حائط خرساني | `length` `thickness` `height` `count`، `faces` (1 أو 2)، `vertical` و `horizontal`: `{dia, s}`، `bottom_extension`، `top_floor` |
 | `stair` قلبة سلم | `going` (المسقط الأفقي) `rise` `steps` `width` `waist` `count`، `main` و `dist`: `{dia, s}` |
 | `ribbed_slab` هوردي | `lx` `ly` `thickness` `topping` `rib_width` `rib_spacing` `count`، `two_way`، `rib: {n, dia}`، `mesh`، `block_length` `block_width` |
-| `pt_slab` بوست تنشن | `lx` `ly` `thickness` `count`، `system` (`unbonded` أو `bonded`)، `strand` (`12.7` أو `15.2`)، `tendons_x` و `tendons_y`: `{n, strands}`، `double_end`، `stressing_allowance` (م لكل طرف حي)، `chair_spacing` (م)، `bottom` و `top` اختياري، `anchor_zone: {n, dia, length}` لكل مرساة |
+| `pt_slab` بوست تنشن | `lx` `ly` (أو `area` و `perimeter` لبلاطة غير منتظمة) `thickness` `count`، `drops: [{lx, ly, thickness}]`، `tendons: [{id, length, strands, live_ends}]` و `chairs` (من الرسمة، بدل العدد)، `system` (`unbonded` أو `bonded`)، `strand` (`12.7` أو `15.2`)، `tendons_x` و `tendons_y`: `{n, strands}`، `double_end`، `stressing_allowance` (م لكل طرف حي)، `chair_spacing` (م)، `bottom` و `top` اختياري، `anchor_zone: {n, dia, length}` لكل مرساة |
 
 أي عنصر ممكن يتضاف له `extra_bars`: حديد إضافي بأطوال أجزائه، مثلاً:
 `{"description": "حديد علوي فوق الركائز", "dia": 16, "n": 2, "segments": [1.6], "top": true}`
