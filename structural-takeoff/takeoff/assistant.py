@@ -1,22 +1,27 @@
-"""مساعد ذكي بيشتغل على نفس الجهاز (Ollama على localhost). ملفات المشروع ما بتطلعش برا الجهاز.
+"""مساعد ذكي على جهاز المهندس أو على سيرفر المكتب الداخلي (Ollama). ملفات المشروع ما بتطلعش برا شبكة المكتب.
+
+عنوان السيرفر بيتحدد مرة واحدة في متغير البيئة TAKEOFF_AI_HOST (مثلاً http://192.168.1.10:11434)،
+والموديل في TAKEOFF_AI_MODEL. البرنامج بيرفض أي عنوان على النت: لازم يكون الجهاز نفسه أو عنوان شبكة داخلية.
 
 الأرقام كلها من البرنامج نفسه؛ المساعد بيشرح ويجاوب من ملخص النتيجة بس، وما بيحسبش كميات.
 
-    python -m takeoff.assistant project.json "ليه وزن حديد البلاطة كبير؟" [--model qwen2.5:7b]
+    python -m takeoff.assistant project.json "ليه وزن حديد البلاطة كبير؟" [--model qwen2.5:7b] [--host http://server:11434]
 """
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
+import os
+import socket
 import sys
 import urllib.request
 from urllib.parse import urlparse
 
 from .project import TakeoffResult, run
 
-DEFAULT_HOST = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "qwen2.5:7b"          # لاب توب 16 جيجا رام؛ على 8 جيجا استخدم qwen2.5:3b
-LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+DEFAULT_HOST = os.environ.get("TAKEOFF_AI_HOST", "http://127.0.0.1:11434")
+DEFAULT_MODEL = os.environ.get("TAKEOFF_AI_MODEL", "qwen2.5:7b")   # 16 جيجا رام؛ على 8 جيجا qwen2.5:3b
 TIMEOUT = 600                         # ثانية: الموديل على المعالج بطيء
 
 SYSTEM = """أنت مساعد مهندس إنشائي في مكتب هندسي مصري. جاوب بالعربي المصري وباختصار.
@@ -27,9 +32,19 @@ SYSTEM = """أنت مساعد مهندس إنشائي في مكتب هندسي �
 
 
 def _check_local(host: str) -> None:
-    h = urlparse(host).hostname
-    if h not in LOCAL_HOSTS:
-        raise ValueError(f"المساعد بيكلم موديل على نفس الجهاز بس (localhost)، مش {h!r}")
+    """الجهاز نفسه أو شبكة المكتب الداخلية بس. الاسم بيتحول لعنوان، وكل عناوينه لازم تكون داخلية."""
+    u = urlparse(host)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise ValueError(f"عنوان المساعد غلط: {host!r} (المفروض زي http://192.168.1.10:11434)")
+    try:
+        addrs = {a[4][0] for a in socket.getaddrinfo(u.hostname, None)}
+    except OSError as e:
+        raise RuntimeError(f"مش لاقي السيرفر {u.hostname!r} على الشبكة ({e})") from e
+    public = [a for a in addrs if not (ipaddress.ip_address(a.split("%")[0]).is_private
+                                        or ipaddress.ip_address(a.split("%")[0]).is_loopback)]
+    if public:
+        raise ValueError(f"المساعد بيشتغل على الجهاز أو سيرفر المكتب الداخلي بس؛ {u.hostname!r} عنوانه على النت "
+                         f"({', '.join(sorted(public))})")
 
 
 def project_context(res: TakeoffResult) -> str:
@@ -61,7 +76,7 @@ def ask(question: str, context: str, model: str = DEFAULT_MODEL, host: str = DEF
         with opener.open(req, timeout=TIMEOUT) as r:
             return json.load(r)["message"]["content"].strip()
     except OSError as e:
-        raise RuntimeError(f"Ollama مش شغال على {host} ({e}). شغّله وحمّل الموديل: ollama pull {model}") from e
+        raise RuntimeError(f"Ollama مش شغال على {host} ({e}). شغّله على السيرفر وحمّل الموديل: ollama pull {model}") from e
 
 
 def main(argv: list[str] | None = None) -> int:

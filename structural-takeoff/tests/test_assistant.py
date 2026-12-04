@@ -53,7 +53,16 @@ def test_ask_local(fake_ollama, tmp_path, capsys):
 
 
 def test_refuses_remote_host_and_reports_missing_server():
-    with pytest.raises(ValueError, match="localhost"):
-        ask("س", "ب", host="https://api.example.com")
+    with pytest.raises(ValueError, match="سيرفر المكتب الداخلي"):
+        ask("س", "ب", host="http://8.8.8.8:11434")
+    with pytest.raises(ValueError, match="عنوان المساعد غلط"):
+        ask("س", "ب", host="ftp://192.168.1.10")
     with pytest.raises(RuntimeError, match="ollama pull"):
         ask("س", "ب", host="http://127.0.0.1:9")
+
+
+@pytest.mark.parametrize("host", ["http://192.168.1.10:11434", "http://10.0.0.5:11434", "http://172.16.3.4:11434",
+                                  "http://localhost:11434", "http://[::1]:11434"])
+def test_office_lan_hosts_allowed(host):
+    from takeoff.assistant import _check_local
+    _check_local(host)          # من غير استثناء

@@ -11,5 +11,5 @@
 - لوحات المكتب للبوست تنشن (S-SLAB-EDGE, S-TENDON-*, S-STR-BUB ...) في `takeoff/dxf/office.py`؛ الرسومات بالمتر ومن غير $INSUNITS.
 - الرسومات التنفيذية في `takeoff/shop/`: `slab.py` (شبكة البلاطة، قص الأسياخ، أرقام الأسياخ)، `draw.py` (DXF بالمتر)، `bbs_excel.py`، والأوامر `python -m takeoff.shop slab ...`.
 - مراجعة تفاصيل التسليح على الكود في `takeoff/checks.py` (القيم والمراجع في `codes.py`: `DETAIL_ECP`/`DETAIL_ACI`). قيم ECP كلها verified=False لحد ما توصل نسخة سليمة من الكود.
-- المساعد الذكي `takeoff/assistant.py`: Ollama على localhost بس (لاب توب، qwen2.5:7b افتراضي)، وبيشرح أرقام البرنامج وما بيحسبش.
+- المساعد الذكي `takeoff/assistant.py`: Ollama على سيرفر المكتب الداخلي (TAKEOFF_AI_HOST / TAKEOFF_AI_MODEL)؛ أي عنوان على النت مرفوض، وبيشرح أرقام البرنامج وما بيحسبش.
 - المراحل الجاية بالترتيب: IFC (ifcopenshell)، ثم ملف exe.
