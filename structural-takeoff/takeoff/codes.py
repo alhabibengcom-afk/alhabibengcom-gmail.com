@@ -139,3 +139,14 @@ class CodeRules:
             return max(ECP_STIRRUP_HOOK * dia, ECP_STIRRUP_HOOK_MIN)
         self._use(REF_ACI_STIRRUP)
         return max(ACI_STIRRUP_HOOK * dia, ACI_STIRRUP_HOOK_MIN)
+
+
+# ------------------------------------------------------------ كابلات الشد اللاحق (Strands)
+# خواص المنتج حسب ASTM A416 (7 أسلاك، Grade 270). الأرقام دي مش من كود التصميم،
+# ولازم تتطابق مع شهادة المورد.
+STRANDS = {
+    "12.7": {"area": 98.7, "mass": 0.775},    # mm² ، kg/m
+    "15.2": {"area": 140.0, "mass": 1.102},
+}
+REF_STRAND = Ref("ASTM A416 Grade 270: Ø12.7 مم = 98.7 مم² و 0.775 كجم/م، Ø15.2 مم = 140 مم² و 1.102 كجم/م",
+                 "ASTM A416", False, "راجع الوزن على شهادة المورد")

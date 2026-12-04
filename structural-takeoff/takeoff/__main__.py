@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"المشروع: {project.get('name', '')} — {res.rules.name}")
     print(f"  {'البند':<40} {'صافي':>12} {'بالهالك':>12}")
     for line in res.boq():
-        fmt = ".3f" if line.unit == "ton" else ".2f"
+        fmt = {"ton": ".3f", "No.": ".0f"}.get(line.unit, ".2f")
         print(f"  {line.item:<40} {line.net:>12{fmt}} {line.gross:>12{fmt}} {line.unit}")
     print("  الحديد حسب القطر (صافي):")
     for dia, d in res.steel_by_dia().items():

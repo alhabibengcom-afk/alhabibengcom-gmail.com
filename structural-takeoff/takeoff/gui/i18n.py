@@ -94,6 +94,14 @@ ELEMENT_NAMES = {
     "column": ("عمود", "Column"),
     "beam": ("كمرة", "Beam"),
     "slab": ("بلاطة مصمتة", "Solid slab"),
+    "combined_footing": ("قاعدة مشتركة", "Combined footing"),
+    "strip_footing": ("قاعدة شريطية", "Strip footing"),
+    "raft": ("لبشة", "Raft"),
+    "tie_beam": ("ميدة", "Tie beam"),
+    "wall": ("حائط خرساني", "RC wall"),
+    "stair": ("قلبة سلم", "Stair flight"),
+    "ribbed_slab": ("بلاطة هوردي", "Ribbed (hollow-block) slab"),
+    "pt_slab": ("بلاطة بوست تنشن", "Post-tensioned slab"),
 }
 
 

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QTabWidget, QVBoxLayout, QWidget,
 )
 
+from ..elements import ELEMENT_TYPES
 from ..excel import export_excel
 from ..project import TakeoffResult, run
 from ..storage import load_project, save_project
@@ -112,7 +113,7 @@ class MainWindow(QMainWindow):
         btns = QHBoxLayout()
         add = QPushButton(self.t("add"))
         menu = QMenu(add)
-        for kind in ELEMENT_FIELDS:
+        for kind in ELEMENT_TYPES:
             menu.addAction(element_name(kind, self.lang), lambda k=kind: self.add_element(k))
         add.setMenu(menu)
         self.btn_dup = QPushButton(self.t("duplicate"))

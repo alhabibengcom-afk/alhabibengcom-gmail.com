@@ -5,10 +5,14 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 
 from .codes import CodeRules
-from .elements import ELEMENT_TYPES, ElementResult, Settings, calculate
+from .elements import DEFAULT_COVERS, ELEMENT_TYPES, ElementResult, Settings, calculate
 from .rebar import BarItem, unit_weight
 
-DEFAULT_COVERS = {"footing": 75.0, "column": 40.0, "beam": 30.0, "slab": 25.0}
+
+# ترتيب بنود جدول الكميات، ونوع الهالك لكل بند
+QTY_ORDER = ("pc", "rc", "form_pc", "form", "rebar", "strand", "anchor_live", "anchor_dead", "duct", "chairs",
+             "blocks")
+QTY_WASTE = {"pc": "concrete", "rc": "concrete", "form_pc": "formwork", "form": "formwork", "strand": "steel"}
 
 
 @dataclass
@@ -53,22 +57,23 @@ class TakeoffResult:
         return sum(b.weight for b in self.bars)
 
     def boq(self) -> list[BoqLine]:
-        """جدول الكميات مجمّع حسب البند."""
+        """جدول الكميات مجمّع حسب البند، بترتيب ثابت للأنواع."""
         w = self.project.get("waste", {}) or {}
-        w_conc, w_steel = float(w.get("concrete", 0)), float(w.get("steel", 0))
-        w_form = float(w.get("formwork", 0))
+        waste = {"concrete": float(w.get("concrete", 0)), "formwork": float(w.get("formwork", 0)),
+                 "steel": float(w.get("steel", 0))}
         lines: "OrderedDict[tuple[str, str], list]" = OrderedDict()
-        for key in ("pc", "rc", "form_pc", "form"):
+        keys = list(QTY_ORDER) + sorted({q.key for e in self.elements for q in e.quantities} - set(QTY_ORDER))
+        for key in keys:
+            if key == "rebar":
+                for kind, kg in self.steel_by_kind().items():
+                    lines[(f"حديد تسليح {ELEMENT_TYPES[kind]}", "ton")] = [kg / 1000.0, waste["steel"]]
+                continue
+            pct = waste.get(QTY_WASTE.get(key, ""), 0.0)
             for e in self.elements:
                 for q in e.quantities:
-                    if q.key != key:
-                        continue
-                    pct = w_form if key.startswith("form") else w_conc
-                    lines.setdefault((q.description, q.unit), [0.0, pct])[0] += q.value
-        out = [BoqLine(item, unit, v[0], v[1]) for (item, unit), v in lines.items()]
-        for kind, kg in self.steel_by_kind().items():
-            out.append(BoqLine(f"حديد تسليح {ELEMENT_TYPES[kind]}", "ton", kg / 1000.0, w_steel))
-        return out
+                    if q.key == key:
+                        lines.setdefault((q.description, q.unit), [0.0, pct])[0] += q.value
+        return [BoqLine(item, unit, v[0], v[1]) for (item, unit), v in lines.items()]
 
 
 def build_settings(project: dict) -> Settings:

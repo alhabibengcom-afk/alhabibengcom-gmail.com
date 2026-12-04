@@ -160,7 +160,7 @@ def test_extra_bars():
 
 
 @pytest.mark.parametrize("spec, msg", [
-    ({"type": "wall", "name": "W"}, "نوع عنصر"),
+    ({"type": "tank", "name": "W"}, "نوع عنصر"),
     ({"type": "footing", "name": "F", "L": 2, "B": 2}, "'H'"),
     ({"type": "footing", "name": "F", "L": -2, "B": 2, "H": 0.5}, "أكبر من صفر"),
     ({"type": "beam", "name": "B", "b": 0.25, "h": 0.5, "length": 4, "slab_thickness": 0.5,
