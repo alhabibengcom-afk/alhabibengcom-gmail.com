@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 import ezdxf
 
 from ..gui.schema import new_element, unique_name
-from .reader import INSUNITS, UNIT_SCALES
+from .reader import INSUNITS, UNIT_SCALES, text_point
 
 Pt = tuple[float, float]
 Seg = tuple[Pt, Pt]
@@ -32,6 +32,8 @@ TICK_MAX = 1.0           # م: أي جزء متصل على layer الكابل أ
 BUBBLE_PERP = 0.15       # م: بعد دايرة الأسلاك عن امتداد الكابل
 TAG_PERP = 0.40          # م: بعد رقم الكابل عن امتداد الكابل
 BEAM_GAP = (0.10, 1.20)  # م: المسافة بين خطين الكمرة
+CHAIR_SPACING = 1.0      # م: قاعدة المكتب وتفصيلة D5 (n@1.00)
+STRESSING_TAIL = 0.6     # م: ذيل الشد لكل سلك لكل طرف حي (قاعدة المكتب)
 SLAB_NAME_RE = re.compile(r"\bslab\s+([A-Z0-9]+(?:-[A-Z0-9]+)+)", re.I)   # Slab M-A-1
 
 
@@ -60,7 +62,7 @@ class OfficeSet:
     beams: list[dict] = field(default_factory=list)
     wall_lines: float = 0.0
     tendons: list[Tendon] = field(default_factory=list)
-    chairs: int = 0
+    drawn_chairs: int = 0
     chair_texts: int = 0
     dead_bars: int = 0
     system: str = ""
@@ -211,7 +213,7 @@ class _Sheet:
             if layer and e.dxf.layer.upper() != layer:
                 continue
             txt = e.dxf.text if e.dxftype() == "TEXT" else e.plain_text()
-            out.append((txt.strip(), self.pt(e.dxf.insert)))
+            out.append((txt.strip(), self.pt(text_point(e))))
         return out
 
     def layers(self) -> set[str]:
@@ -275,12 +277,7 @@ def _read_concrete(sh: _Sheet, out: OfficeSet) -> None:
         if not cand:
             out.warnings.append(f"{sh.name}: دروب عند ({centre[0]:.1f}, {centre[1]:.1f}) من غير سمك؛ اتساب.")
             continue
-        d = {"thickness": max(cand)}
-        if len(c) == 4 and _loop(c):
-            d["lx"], d["ly"] = (round(v, 3) for v in reversed(_quad_sides(_loop(c))))
-        else:
-            d["area"], d["perimeter"] = round(a, 3), round(p, 3)
-        out.drops.append(d)
+        out.drops.append({"area": round(a, 3), "perimeter": round(p, 3), "thickness": max(cand)})
 
     # الأعمدة: التهشير SOLID، ولو مفيش نستخدم المستطيلات
     found = 0
@@ -407,52 +404,66 @@ def _read_tendons(sh: _Sheet, out: OfficeSet, seen: set) -> None:
         m = SLAB_NAME_RE.search(notes)
         out.slab_name = m.group(1) if m else ""
 
-    used_bubbles: set[int] = set()
+    # الكابلات من كل الـ layers الأول، وبعدين كل دايرة وكل رقم يتربطوا بأقرب طرف هما على امتداده
+    raw = []                                   # [layer, length, ends]
     for layer in layers:
-        found = []
         for c in _components(sh.lines(layer)):
             length = _length(c)
             if length < TICK_MAX:
-                out.chairs += 1
+                out.drawn_chairs += 1
                 continue
             ends = _ends(c)
             if len(ends) != 2:
                 out.warnings.append(f"{sh.name}: كابل على {layer} طوله {length:.1f} م شكله متفرع؛ اتحسب بطوله.")
-            strands, live, tid = [], 0, None
+            raw.append([layer, length, ends])
+
+    def best_end(q: Pt, max_perp: float):
+        best = None
+        for i, (_l, _len, ends) in enumerate(raw):
             for end in ends:
-                best = None
-                for i, (bc, ns) in enumerate(bubbles):
-                    if i in used_bubbles:
-                        continue
-                    a = _on_extension(end, bc, BUBBLE_PERP)
-                    if a is not None and (best is None or a < best[0]):
-                        best = (a, i, ns)
-                if best:
-                    used_bubbles.add(best[1])
-                    live += 1
-                    if best[2]:
-                        strands.append(best[2])
-                if tid is None:
-                    cands = [(a, t) for t, q in tids for a in [_on_extension(end, q, TAG_PERP)] if a is not None]
-                    if cands:
-                        tid = min(cands)[1]
-            found.append([tid, length, strands, live])
-        for i, (tid, length, strands, live) in enumerate(found, 1):
-            tid = tid or f"{layer.replace('S-TENDON-', '')}-?{i:02d}"
-            if (tid, round(length, 1)) in seen:
-                out.warnings.append(f"{sh.name}: الكابل {tid} متكرر في لوحة تانية؛ اتحسب مرة واحدة.")
-                continue
-            seen.add((tid, round(length, 1)))
-            if not live:
-                out.warnings.append(f"{sh.name}: الكابل {tid} ملقيتلوش طرف حي (دايرة الأسلاك)؛ اتفرض طرف حي واحد.")
-                live = 1
-            if len(set(strands)) > 1:
-                out.warnings.append(f"{sh.name}: الكابل {tid} عدد أسلاكه مختلف في الطرفين؛ اتاخد الأكبر.")
-            out.tendons.append(Tendon(tid, round(length, 3), max(strands) if strands else 0, live, sh.name, layer))
+                a = _on_extension(end, q, max_perp)
+                if a is not None and (best is None or a < best[0]):
+                    best = (a, i)
+        return best
+
+    strands: dict[int, list[int]] = defaultdict(list)
+    live: Counter = Counter()
+    lost = 0
+    for bc, ns in bubbles:
+        hit = best_end(bc, BUBBLE_PERP)
+        if hit is None:
+            lost += 1
+            continue
+        live[hit[1]] += 1
+        if ns:
+            strands[hit[1]].append(ns)
+    ids: dict[int, tuple[float, str]] = {}
+    for t, q in tids:
+        hit = best_end(q, TAG_PERP)
+        if hit and (hit[1] not in ids or hit[0] < ids[hit[1]][0]):
+            ids[hit[1]] = (hit[0], t)
+
+    for i, (layer, length, _e) in enumerate(raw):
+        tid = ids[i][1] if i in ids else f"{layer.replace('S-TENDON-', '')}-?{i + 1:02d}"
+        if (tid, round(length, 1)) in seen:
+            out.warnings.append(f"{sh.name}: الكابل {tid} متكرر في لوحة تانية؛ اتحسب مرة واحدة.")
+            continue
+        seen.add((tid, round(length, 1)))
+        le = live[i]
+        if not le:
+            out.warnings.append(f"{sh.name}: الكابل {tid} ملقيتلوش طرف حي (دايرة الأسلاك)؛ اتفرض طرف حي واحد.")
+            le = 1
+        elif le > 2:
+            out.warnings.append(f"{sh.name}: الكابل {tid} مربوط بيه {le} دواير أسلاك؛ اتحسب طرفين حيين.")
+            le = 2
+        ns = strands[i]
+        if len(set(ns)) > 1:
+            out.warnings.append(f"{sh.name}: الكابل {tid} عدد أسلاكه مختلف في الطرفين؛ اتاخد الأكبر.")
+        out.tendons.append(Tendon(tid, round(length, 3), max(ns) if ns else 0, le, sh.name, layer))
+    if lost:
+        out.warnings.append(f"{sh.name}: {lost} دايرة أسلاك ما اتربطتش بكابل.")
     out.chair_texts += sum(1 for t, _ in sh.texts("S-CHAIR-TXT") if t.isdigit())
     out.dead_bars += sum(1 for e in sh.msp.query("LINE") if e.dxf.layer.upper() == "S-DEAD")
-    if len(used_bubbles) < len(bubbles):
-        out.warnings.append(f"{sh.name}: {len(bubbles) - len(used_bubbles)} دايرة أسلاك ما اتربطتش بكابل.")
 
 
 def read_office_set(paths: list[str], units: str | None = None) -> OfficeSet:
@@ -494,9 +505,8 @@ def read_office_set(paths: list[str], units: str | None = None) -> OfficeSet:
         dead = sum(2 - t.live_ends for t in out.tendons)
         if out.dead_bars and out.dead_bars // 2 != dead:
             out.warnings.append(f"الأطراف الميتة في الرسمة {out.dead_bars // 2} والمحسوبة {dead}؛ راجع.")
-        if out.chair_texts and abs(out.chair_texts - out.chairs) > 0.05 * out.chairs:
-            out.warnings.append(f"الكراسي: {out.chairs} شرطة على الكابلات و{out.chair_texts} رقم ارتفاع "
-                                "مكتوب؛ العدد اتحسب من الشرط (مكان كل كرسي).")
+        out.warnings.append(f"الكراسي محسوبة بالقاعدة (كل {CHAIR_SPACING:g} م على طول الكابل). المرسوم: "
+                            f"{out.drawn_chairs} شرطة و{out.chair_texts} رقم ارتفاع.")
         if not out.system:
             out.warnings.append("نظام الشد (مترابط/غير مترابط) مش مكتوب في الملاحظات؛ اتفرض غير مترابط.")
         if not out.strand:
@@ -536,12 +546,16 @@ def office_to_elements(s: OfficeSet, existing_names: list[str]) -> tuple[list[di
             warnings.append("مفيش لوحة أبعاد خرسانة (S-SLAB-EDGE)؛ مساحة البلاطة لازم تتدخل يدوي.")
         if s.drops:
             el["drops"] = s.drops
+        under = sum(b["length"] * b["b"] for b in s.beams)
+        if under and s.slab_area:
+            el["soffit_deduct"] = round(under, 3)        # قاع الكمرات محسوب في شداتها
         if s.tendons:
             el["system"] = s.system or "unbonded"
             el["strand"] = s.strand or "12.7"
             el["tendons"] = [{"id": t.id, "length": t.length, "strands": t.strands, "live_ends": t.live_ends}
                              for t in s.tendons]
-            el["chairs"] = s.chairs
+            el["chair_spacing"] = CHAIR_SPACING
+            el["stressing_allowance"] = STRESSING_TAIL
         el["source"] = src
         names.append(el["name"])
         elements.append(el)

@@ -94,7 +94,7 @@ def _office(args) -> int:
     if s.tendons:
         sm = sum(t.length * t.strands for t in s.tendons)
         print(f"  كابلات: {len(s.tendons)} ({s.system or '؟'}، Ø{s.strand or '؟'})، أسلاك×طول {sm:.0f} م، "
-              f"كراسي {s.chairs}")
+              f"كراسي مرسومة {s.drawn_chairs}")
     for el in elements:
         print(f"  {el['name']:<18} {ELEMENT_TYPES[el['type']]:<16} × {el.get('count', 1)}")
     for w in warnings:

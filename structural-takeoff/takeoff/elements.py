@@ -5,9 +5,10 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 
-from .codes import REF_STRAND, STRANDS, CodeRules
+from .codes import PT_OFFICE, REF_PT_OFFICE, REF_STRAND, STRANDS, CodeRules
 from .rebar import BarItem, count_by_spacing
 
 ELEMENT_TYPES = {
@@ -252,7 +253,7 @@ def calc_slab(spec: dict, settings: Settings) -> ElementResult:
     drop_vol, drop_side = _drops(spec, name, t)
     r.quantities += [
         Quantity("rc", "خرسانة مسلحة بلاطات", "m³", (area * t + drop_vol) * n),
-        Quantity("form", "شدات بلاطات (قاع)", "m²", area * n),
+        Quantity("form", "شدات بلاطات (قاع)", "m²", (area - _soffit_deduct(spec, name, area)) * n),
     ]
     if spec.get("edge_formwork"):
         r.quantities.append(Quantity("form", "شدات حواف البلاطات", "m²", perim * t * n))
@@ -454,6 +455,14 @@ def _slab_outline(spec: dict, name: str) -> tuple[float, float, float, float]:
     return lx, ly, lx * ly, 2 * (lx + ly)
 
 
+def _soffit_deduct(spec: dict, name: str, area: float) -> float:
+    """مساحة تتخصم من شدة القاع (قاع الكمرات اللي تحت البلاطة محسوب في شداتها)."""
+    d = _num(spec, "soffit_deduct", name, 0.0, positive=False)
+    if d < 0 or d >= area:
+        raise ValueError(f"العنصر {name}: الخصم من شدة القاع لازم يكون أقل من مساحة البلاطة")
+    return d
+
+
 def _drops(spec: dict, name: str, t: float) -> tuple[float, float]:
     """الدروب بانل: الخرسانة الزيادة تحت البلاطة وشدات جوانبها (القاع محسوب مع البلاطة)."""
     vol = side = 0.0
@@ -472,6 +481,55 @@ def _drops(spec: dict, name: str, t: float) -> tuple[float, float]:
         vol += k * d_area * extra
         side += k * d_perim * extra
     return vol, side
+
+
+def _pt_tendon_list(spec: dict, name: str, n: int, system: str, strand: str, mass: float, allowance: float,
+                    chair_sp: float, sys_txt: str, settings: Settings) -> list[Quantity]:
+    """كابلات بأطوالها (من الرسمة): {id, length, strands, live_ends}. المراسي والدكت متقسمين بعدد الأسلاك."""
+    strand_len = chairs = 0.0
+    live: Counter = Counter()
+    dead: Counter = Counter()
+    duct: Counter = Counter()
+    couplers = wedges = 0
+    grout = 0.0
+    for i, td in enumerate(spec["tendons"], 1):
+        tid = td.get("id") or str(i)
+        length, ns = _num(td, "length", f"{name} {tid}"), _int(td, "strands", f"{name} {tid}")
+        le = _int(td, "live_ends", f"{name} {tid}", 1)
+        if le not in (1, 2):
+            raise ValueError(f"العنصر {name}: الكابل {tid}: الأطراف الحية 1 أو 2")
+        strand_len += ns * (length + le * allowance)
+        chairs += math.ceil(length / chair_sp - 1e-9) + 1      # قاعدة المكتب: تقريب لأعلى + 1
+        if system == "unbonded":                 # مرساة لكل سلك
+            live[1] += ns * le
+            dead[1] += ns * (2 - le)
+            wedges += ns * le
+        else:
+            live[ns] += le
+            dead[ns] += 2 - le
+            duct[ns] += length
+            wedges += ns * 2
+            couplers += max(math.ceil(length / PT_OFFICE["duct_piece"] - 1e-9) - 1, 0)
+            grout += length * PT_OFFICE["grout_rate"][4 if ns <= 4 else 5]
+    if spec.get("chairs") is not None:
+        chairs = _int(spec, "chairs", name, 0)
+
+    q = [Quantity("strand", f"كابلات شد لاحق Ø{strand} مم ({sys_txt})", "ton", strand_len * mass * n / 1000.0)]
+    for key, counter, txt in (("anchor_live", live, "مراسي شد حية"), ("anchor_dead", dead, "مراسي ميتة")):
+        for ns in sorted(counter):
+            if counter[ns]:
+                size = "" if system == "unbonded" else f" {ns} أسلاك"
+                q.append(Quantity(key, f"{txt}{size} ({sys_txt})", "No.", counter[ns] * n))
+    q.append(Quantity("wedges", "خوابير (Wedges)", "No.", wedges * n))
+    q.append(Quantity("pockets", "قوالب جيوب الأطراف الحية (Pocket formers)", "No.", sum(live.values()) * n))
+    q.append(Quantity("chairs", "كراسي كابلات", "No.", chairs * n))
+    for ns in sorted(duct):
+        q.append(Quantity("duct", f"دكت لكابلات {ns} أسلاك", "m", duct[ns] * n))
+    if system == "bonded":
+        settings.rules.used[str(REF_PT_OFFICE)] = REF_PT_OFFICE
+        q.append(Quantity("couplers", "وصلات دكت", "No.", couplers * n))
+        q.append(Quantity("grout", "جراوت حقن الدكت", "m³", grout * n))
+    return q
 
 
 def calc_pt_slab(spec: dict, settings: Settings) -> ElementResult:
@@ -497,33 +555,20 @@ def calc_pt_slab(spec: dict, settings: Settings) -> ElementResult:
     drop_vol, drop_side = _drops(spec, name, t)
     r.quantities += [
         Quantity("rc", "خرسانة مسلحة بلاطات بوست تنشن", "m³", (area * t + drop_vol) * n),
-        Quantity("form", "شدات بلاطات (قاع)", "m²", area * n),
+        Quantity("form", "شدات بلاطات (قاع)", "m²", (area - _soffit_deduct(spec, name, area)) * n),
     ]
     if spec.get("edge_formwork", True):
         r.quantities.append(Quantity("form", "شدات حواف البلاطات", "m²", perim * t * n))
     if drop_side:
         r.quantities.append(Quantity("form", "شدات جوانب الدروب", "m²", drop_side * n))
 
-    strand_len = live = dead = duct = chairs = 0.0
-    tendons_total = 0
+    sys_txt = "غير مترابط" if system == "unbonded" else "مترابط"
     tendon_list = spec.get("tendons")
     if tendon_list:
-        # كابلات بأطوالها من الرسمة: {id, length, strands, live_ends}
-        for i, td in enumerate(tendon_list, 1):
-            tid = td.get("id") or str(i)
-            length, ns = _num(td, "length", f"{name} {tid}"), _int(td, "strands", f"{name} {tid}")
-            le = _int(td, "live_ends", f"{name} {tid}", 1)
-            if le not in (1, 2):
-                raise ValueError(f"العنصر {name}: الكابل {tid}: الأطراف الحية 1 أو 2")
-            tendons_total += 1
-            strand_len += ns * (length + le * allowance)
-            units = ns if system == "unbonded" else 1
-            live += units * le
-            dead += units * (2 - le)
-            if system == "bonded":
-                duct += length
-            chairs += math.floor(length / chair_sp + 1e-9) + 1
+        r.quantities += _pt_tendon_list(spec, name, n, system, strand, mass, allowance, chair_sp, sys_txt, settings)
     else:
+        strand_len = live = dead = duct = chairs = 0.0
+        tendons_total = 0
         for key, length in (("tendons_x", lx), ("tendons_y", ly)):
             td = spec.get(key) or {}
             nt = _int(td, "n", name, 0) if td.get("n") else 0
@@ -540,20 +585,18 @@ def calc_pt_slab(spec: dict, settings: Settings) -> ElementResult:
             if system == "bonded":
                 duct += nt * length
             chairs += nt * (math.floor(length / chair_sp + 1e-9) + 1)
-    if not tendons_total:
-        raise ValueError(f"العنصر {name}: لازم يكون فيه كابلات في اتجاه واحد على الأقل")
-    if spec.get("chairs") is not None:          # عدد الكراسي من الرسمة
-        chairs = _int(spec, "chairs", name, 0)
-
-    sys_txt = "غير مترابط" if system == "unbonded" else "مترابط"
-    r.quantities += [
-        Quantity("strand", f"كابلات شد لاحق Ø{strand} مم ({sys_txt})", "ton", strand_len * mass * n / 1000.0),
-        Quantity("anchor_live", f"مراسي شد حية ({sys_txt})", "No.", live * n),
-        Quantity("anchor_dead", f"مراسي ميتة ({sys_txt})", "No.", dead * n),
-        Quantity("chairs", "كراسي كابلات", "No.", chairs * n),
-    ]
-    if duct:
-        r.quantities.append(Quantity("duct", "دكت (Duct) للكابلات المترابطة", "m", duct * n))
+        if not tendons_total:
+            raise ValueError(f"العنصر {name}: لازم يكون فيه كابلات في اتجاه واحد على الأقل")
+        if spec.get("chairs") is not None:
+            chairs = _int(spec, "chairs", name, 0)
+        r.quantities += [
+            Quantity("strand", f"كابلات شد لاحق Ø{strand} مم ({sys_txt})", "ton", strand_len * mass * n / 1000.0),
+            Quantity("anchor_live", f"مراسي شد حية ({sys_txt})", "No.", live * n),
+            Quantity("anchor_dead", f"مراسي ميتة ({sys_txt})", "No.", dead * n),
+            Quantity("chairs", "كراسي كابلات", "No.", chairs * n),
+        ]
+        if duct:
+            r.quantities.append(Quantity("duct", "دكت (Duct) للكابلات المترابطة", "m", duct * n))
 
     if (spec.get("bottom") or spec.get("top")) and not (lx and ly):
         raise ValueError(f"العنصر {name}: الشبكة محتاجة lx و ly")

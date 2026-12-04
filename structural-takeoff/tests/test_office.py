@@ -95,12 +95,12 @@ def test_office_set_reads_drawings(sheets):
     assert s.slab_name == "T-1" and s.thickness == pytest.approx(0.22)
     assert s.slab_area == pytest.approx(200) and s.slab_perimeter == pytest.approx(60)
     assert s.openings == [pytest.approx((2.0, 6.0))]
-    assert s.drops == [{"thickness": 0.45, "lx": 3.0, "ly": 3.0}]
+    assert s.drops == [{"area": 9.0, "perimeter": 12.0, "thickness": 0.45}]
     assert dict(s.columns) == {(0.5, 0.5): 2, (0.3, 0.6): 1}
     assert s.beams == [{"length": 6.0, "b": 0.25, "name": "B1", "h": 0.7}]
     t = {x.id: (x.length, x.strands, x.live_ends) for x in s.tendons}
     assert t == {"X-01": (20.0, 3, 1), "X-02": (20.0, 5, 2)}
-    assert s.chairs == 19 and s.system == "bonded" and s.strand == "12.7"
+    assert s.drawn_chairs == 19 and s.system == "bonded" and s.strand == "12.7"
 
 
 def test_office_elements_quantities(sheets):
@@ -113,13 +113,19 @@ def test_office_elements_quantities(sheets):
     e = res.elements[0]
     # خرسانة = 198×0.22 + 3×3×(0.45−0.22)
     assert e.qty("rc") == pytest.approx(198 * 0.22 + 9 * 0.23)
-    # شدات = قاع 198 + حواف 66×0.22 + جوانب الدروب 12×0.23
-    assert e.qty("form") == pytest.approx(198 + 66 * 0.22 + 12 * 0.23)
-    # أسلاك: 3×(20+0.5) + 5×(20+2×0.5) = 166.5 م × 0.775 كجم/م
-    assert e.qty("strand") == pytest.approx(166.5 * 0.775 / 1000)
-    # مترابط: مرساة لكل كابل؛ X-01 حي+ميت، X-02 حيين
-    assert e.qty("anchor_live") == 3 and e.qty("anchor_dead") == 1
-    assert e.qty("duct") == pytest.approx(40) and e.qty("chairs") == 19
+    # شدات = قاع (198 − قاع الكمرة 6×0.25) + حواف 66×0.22 + جوانب الدروب 12×0.23
+    assert e.qty("form") == pytest.approx(198 - 1.5 + 66 * 0.22 + 12 * 0.23)
+    # أسلاك بذيل 0.6 م (قاعدة المكتب): 3×(20+0.6) + 5×(20+2×0.6) = 167.8 م × 0.775 كجم/م
+    assert e.qty("strand") == pytest.approx(167.8 * 0.775 / 1000)
+    # مترابط: مرساة لكل كابل، متقسمة بعدد الأسلاك؛ X-01 حي+ميت، X-02 حيين
+    lines = {(q.key, q.description): q.value for q in e.quantities}
+    assert lines[("anchor_live", "مراسي شد حية 3 أسلاك (مترابط)")] == 1
+    assert lines[("anchor_live", "مراسي شد حية 5 أسلاك (مترابط)")] == 2
+    assert lines[("anchor_dead", "مراسي ميتة 3 أسلاك (مترابط)")] == 1 and e.qty("anchor_dead") == 1
+    assert lines[("duct", "دكت لكابلات 5 أسلاك")] == pytest.approx(20) and e.qty("duct") == pytest.approx(40)
+    # الكراسي بالقاعدة كل 1 م: 2×(20+1)؛ الخوابير سلك لكل مرساة (طرفين)؛ الوصلات ⌈20/5⌉−1 لكل كابل
+    assert e.qty("chairs") == 42 and e.qty("wedges") == (3 + 5) * 2 and e.qty("pockets") == 3
+    assert e.qty("couplers") == 6 and e.qty("grout") == pytest.approx(20 * 0.00089 + 20 * 0.00105)
     cols = {x["name"]: x for x in els if x["type"] == "column"}
     assert cols["C 50×50"]["count"] == 2 and cols["C 30×60"]["t"] == pytest.approx(0.6)
     beam = next(x for x in els if x["type"] == "beam")

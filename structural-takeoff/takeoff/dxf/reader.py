@@ -197,10 +197,18 @@ class _Collector:
             if kind == "MTEXT":
                 text, p, h = e.plain_text(), e.dxf.insert, e.dxf.get("char_height", 0)
             else:
-                text, p, h = e.dxf.text, e.dxf.insert, e.dxf.get("height", 0)
+                text, p, h = e.dxf.text, text_point(e), e.dxf.get("height", 0)
             text = (text or "").strip()
             if text:
                 self.d.texts.append(Text(text, p.x * s, p.y * s, layer, h * s))
+
+
+def text_point(e):
+    """مكان الكتابة الحقيقي: TEXT المتوسّطة أو اليمين بيتحدد مكانها بـ align_point مش insert."""
+    if e.dxftype() in ("TEXT", "ATTRIB") and (e.dxf.get("halign", 0) or e.dxf.get("valign", 0)) \
+            and e.dxf.hasattr("align_point"):
+        return e.dxf.align_point
+    return e.dxf.insert
 
 
 def read_dxf(path: str, units: str | None = None) -> Drawing:

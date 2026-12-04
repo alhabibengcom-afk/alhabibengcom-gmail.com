@@ -10,7 +10,8 @@ from .rebar import BarItem, unit_weight
 
 
 # ترتيب بنود جدول الكميات، ونوع الهالك لكل بند
-QTY_ORDER = ("pc", "rc", "form_pc", "form", "rebar", "strand", "anchor_live", "anchor_dead", "duct", "chairs",
+QTY_ORDER = ("pc", "rc", "form_pc", "form", "rebar", "strand", "anchor_live", "anchor_dead", "wedges", "pockets",
+             "duct", "couplers", "grout", "chairs",
              "blocks")
 QTY_WASTE = {"pc": "concrete", "rc": "concrete", "form_pc": "formwork", "form": "formwork", "strand": "steel"}
 

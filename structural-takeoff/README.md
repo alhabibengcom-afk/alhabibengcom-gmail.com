@@ -84,20 +84,28 @@ python -m takeoff.dxf template office-template.dxf      # قالب المكتب
 | لوحات الكابلات | طول كل كابل (`S-TENDON-*`) |
 | | عدد الأسلاك من الدايرة (`S-STR-BUB`)، ورقم الكابل (`S-TID-TAG`) |
 | | الطرف الحي (الدايرة)، والكابل اللي فيه دايرتين بيتحسب شد من الطرفين |
-| | الكراسي من الشُرط على الكابل |
+| | الكراسي المرسومة (للمراجعة بس؛ الحصر بالقاعدة تحت) |
 | | نظام الشد (مترابط/غير مترابط) وقطر السلك من الملاحظات |
 
 ```bash
 python -m takeoff.dxf office S-MA1-01.dxf S-MA1-07.dxf S-MA1-08.dxf S-MA1-09.dxf S-MA1-10.dxf --to-project ma1.json
 ```
 
+**قواعد المكتب في الحصر:**
+- ذيل الشد 0.6 م لكل سلك عند كل طرف حي.
+- الكراسي كل 1 م: تقريب لأعلى(الطول ÷ 1) + 1 لكل كابل.
+- المراسي والدكت متقسمين بعدد الأسلاك.
+- وصلات الدكت: تقريب لأعلى(الطول ÷ 5) − 1 لكل كابل.
+- الجراوت 0.00089 م³/م (≤4 أسلاك) و 0.00105 م³/م (5 أسلاك).
+- الخوابير: سلك لكل مرساة. وقوالب الجيوب: واحد لكل طرف حي.
+- قاع الكمرات بيتخصم من شدة قاع البلاطة.
+
 **لازم تراجع:** ارتفاع الأعمدة وتسليحها، وتسليح الكمرات، وحديد البلاطة. ولو وحدة الرسمة مش مكتوبة في الملف، البرنامج بيفترضها متر لو الرسمة أصغر من 1000 وحدة.
 
 **لسه ما بيتقريش:**
 - الحوائط (`S-WALL`)؛ البرنامج بيطلّع طول خطوطها بس كتنبيه.
 - لوحة التفاصيل؛ كابلات من غير دواير أسلاك ما بتتحسبش.
-- الحقن، وزيادة طول الكابل من الانحناء الرأسي.
-- لو الشُرط وأرقام ارتفاع الكراسي مختلفين في العدد، العدد بيتحسب من الشُرط وبيطلع تنبيه.
+- زيادة طول الكابل من الانحناء الرأسي، وأنابيب الحقن والتهوية.
 
 ### سطر الأوامر
 
@@ -137,7 +145,7 @@ python -m takeoff --load villa.takeoff -o villa.xlsx                 # افتح 
 | `wall` حائط خرساني | `length` `thickness` `height` `count`، `faces` (1 أو 2)، `vertical` و `horizontal`: `{dia, s}`، `bottom_extension`، `top_floor` |
 | `stair` قلبة سلم | `going` (المسقط الأفقي) `rise` `steps` `width` `waist` `count`، `main` و `dist`: `{dia, s}` |
 | `ribbed_slab` هوردي | `lx` `ly` `thickness` `topping` `rib_width` `rib_spacing` `count`، `two_way`، `rib: {n, dia}`، `mesh`، `block_length` `block_width` |
-| `pt_slab` بوست تنشن | `lx` `ly` (أو `area` و `perimeter` لبلاطة غير منتظمة) `thickness` `count`، `drops: [{lx, ly, thickness}]`، `tendons: [{id, length, strands, live_ends}]` و `chairs` (من الرسمة، بدل العدد)، `system` (`unbonded` أو `bonded`)، `strand` (`12.7` أو `15.2`)، `tendons_x` و `tendons_y`: `{n, strands}`، `double_end`، `stressing_allowance` (م لكل طرف حي)، `chair_spacing` (م)، `bottom` و `top` اختياري، `anchor_zone: {n, dia, length}` لكل مرساة |
+| `pt_slab` بوست تنشن | `lx` `ly` (أو `area` و `perimeter` لبلاطة غير منتظمة) `thickness` `count`، `drops: [{lx, ly, thickness}]`، `tendons: [{id, length, strands, live_ends}]` (من الرسمة، بدل العدد)، `soffit_deduct` (خصم من شدة القاع)، `system` (`unbonded` أو `bonded`)، `strand` (`12.7` أو `15.2`)، `tendons_x` و `tendons_y`: `{n, strands}`، `double_end`، `stressing_allowance` (م لكل طرف حي)، `chair_spacing` (م)، `bottom` و `top` اختياري، `anchor_zone: {n, dia, length}` لكل مرساة |
 
 أي عنصر ممكن يتضاف له `extra_bars`: حديد إضافي بأطوال أجزائه، مثلاً:
 `{"description": "حديد علوي فوق الركائز", "dia": 16, "n": 2, "segments": [1.6], "top": true}`
