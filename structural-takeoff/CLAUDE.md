@@ -7,5 +7,5 @@
 - بعد أي تعديل شغّل: `python3 -m pytest -q tests`.
 - الواجهة في `takeoff/gui/` (PySide6). حقول النماذج متعرفة في `gui/schema.py` (من غير Qt)، والنصوص في `gui/i18n.py`. عنصر جديد = حقوله في `ELEMENT_FIELDS`.
 - اختبارات الواجهة: `QT_QPA_PLATFORM=offscreen python3 -m pytest -q tests`.
-- قراءة DXF في `takeoff/dxf/` (ezdxf): `reader.py` (مستطيلات/كتابة بالمتر)، `recognize.py` (layer + كتابة + يدوي، وتجميع لعناصر)، `template.py`. الشاشة في `gui/dxf_dialog.py`. رسومات الاختبار بتتولد في `tests/dxf_fixtures.py`.
+- قراءة DXF في `takeoff/dxf/` (ezdxf؛ layers قوالب المكتب S-COL/S-FNDN/ST-* متعرفة في `OFFICE_LAYER_ALIASES`): `reader.py` (مستطيلات/كتابة بالمتر)، `recognize.py` (layer + كتابة + يدوي، وتجميع لعناصر)، `template.py`. الشاشة في `gui/dxf_dialog.py`. رسومات الاختبار بتتولد في `tests/dxf_fixtures.py`.
 - المراحل الجاية بالترتيب: IFC (ifcopenshell)، ثم ملف exe.

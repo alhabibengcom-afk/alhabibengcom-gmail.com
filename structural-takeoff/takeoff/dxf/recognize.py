@@ -27,7 +27,15 @@ STANDARD_LAYERS = OrderedDict([
     ("S-BEAM", ("beam", 5)),
     ("S-SLAB", ("slab", 8)),
 ])
+# أسماء layers قوالب المكتب (AH-template و AH-Layers)
+OFFICE_LAYER_ALIASES = {
+    "S-COL": "column", "ST-COL": "column",
+    "S-FNDN": "footing", "ST-FNDN": "footing",
+    # S-BEAM و S-SLAB موجودين في القالب القياسي؛ ST-* من AH-Layers
+    "ST-BEAM": "beam", "ST-SLAB": "slab",
+}
 DEFAULT_LAYER_MAP = {name: kind for name, (kind, _color) in STANDARD_LAYERS.items()}
+DEFAULT_LAYER_MAP.update(OFFICE_LAYER_ALIASES)
 
 LABEL_RE = re.compile(r"^\s*(?P<prefix>[CFBS])\s*[-_.]?\s*(?P<num>\d{1,3}[A-Z]?)(?![\dA-Z])", re.I)
 SIZE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:\.\d+)?)")

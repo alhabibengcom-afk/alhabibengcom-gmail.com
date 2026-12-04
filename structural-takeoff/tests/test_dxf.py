@@ -173,3 +173,18 @@ def test_cli_scan_and_template(plan, tmp_path, capsys):
     assert run(proj).steel_total > 0
     assert dxf_main(["template", str(tmp_path / "t.dxf")]) == 0
     assert dxf_main(["scan", str(tmp_path / "missing.dxf")]) == 1
+
+
+def test_office_template_layer_names(tmp_path):
+    """أسماء layers قوالب المكتب (S-COL, S-FNDN, ST-*) بتتعرف من غير ربط يدوي."""
+    import ezdxf
+    from takeoff.dxf import read_dxf, recognize
+    doc = ezdxf.new(setup=False)
+    doc.header["$INSUNITS"] = 4
+    msp = doc.modelspace()
+    for layer, x, w, h in (("S-COL", 0, 400, 600), ("S-FNDN", 5000, 1800, 1800), ("ST-BEAM", 10000, 250, 5000)):
+        msp.add_lwpolyline([(x, 0), (x + w, 0), (x + w, h), (x, h)], close=True, dxfattribs={"layer": layer})
+    path = tmp_path / "ah.dxf"
+    doc.saveas(path)
+    kinds = sorted(c.kind for c in recognize(read_dxf(str(path))) if c.kind)
+    assert kinds == ["beam", "column", "footing"]
