@@ -9,7 +9,7 @@ from ..excel import _row, _sheet
 from ..rebar import BarItem, unit_weight
 
 
-def export_bbs(items: list[BarItem], path: str, title: str, notes: list[str]) -> None:
+def export_bbs(items: list[BarItem], path: str, title: str, notes: list[str], checks=None) -> None:
     wb = Workbook()
     ws = _sheet(wb, "BBS", ["رقم السيخ", "الوصف", "القطر (مم)", "الشكل", "طول القص (مم)", "العدد",
                             "الطول الكلي (م)", "الوزن (كجم)"], [12, 40, 10, 10, 14, 10, 14, 14], first=True)
@@ -25,6 +25,11 @@ def export_bbs(items: list[BarItem], path: str, title: str, notes: list[str]) ->
     ws.append([])
     for line in [title] + notes:
         ws.append([line])
+    if checks:
+        c = _sheet(wb, "مراجعة الكود", ["الشرط", "المطلوب", "الموجود", "النتيجة", "المرجع", "ملاحظة"],
+                   [28, 16, 16, 26, 70, 30])
+        for k in checks:
+            _row(c, [k.item, k.required, k.provided, k.status, f"{k.ref.code} — {k.ref.clause}", k.ref.note])
     s = wb.create_sheet("أوزان الأقطار")
     s.sheet_view.rightToLeft = True
     s.append(["القطر (مم)", "وزن المتر (كجم/م)"])

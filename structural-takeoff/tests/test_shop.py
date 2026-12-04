@@ -64,12 +64,16 @@ def test_shop_cli(tmp_path, capsys):
     src, out, bbs = tmp_path / "S-01.dxf", tmp_path / "shop.dxf", tmp_path / "bbs.xlsx"
     doc.saveas(src)
     assert main(["slab", str(src), "-o", str(out), "--bbs", str(bbs)]) == 0
-    assert "10 رقم سيخ" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "10 رقم سيخ" in printed and "ECP 203-2020" in printed
     shop = ezdxf.readfile(out)
     assert shop.header["$INSUNITS"] == 6
     texts = {t.dxf.text for t in shop.modelspace().query("TEXT")}
-    assert {"BX01 (17)", "TY03 (6)", "BAR BENDING SCHEDULE", "GRAND TOTAL"} <= texts
+    assert {"BX01 (17)", "TY03 (6)", "BAR BENDING SCHEDULE", "GRAND TOTAL", "DETAILING CHECK - ECP 203-2020"} <= texts
     assert len(shop.modelspace().query("LINE[layer=='S-RFT-TOP-Y']")) == 40
     ws = load_workbook(bbs)["BBS"]
     assert ws.sheet_view.rightToLeft and ws["A2"].value == "BX01" and ws["E2"].value == 9750
+    assert load_workbook(bbs)["مراجعة الكود"]["A2"].value == "أقل تسليح (لكل اتجاه)"
+    assert main(["slab", str(src), "-o", str(out), "--pt", "--layers", "T"]) == 0
+    assert "ACI 318-19، بلاطة بوست تنشن" in capsys.readouterr().out
     assert main(["slab", str(src), "-o", str(out), "--mesh", "10@300"]) == 2

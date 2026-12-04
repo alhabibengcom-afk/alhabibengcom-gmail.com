@@ -1,6 +1,6 @@
 """رسومات تنفيذية من لوحات المكتب:
 
-    python -m takeoff.shop slab S-MA1-01.dxf --mesh T10@300 --cover 25 --lap 0.5 -o shop.dxf --bbs bbs.xlsx
+    python -m takeoff.shop slab S-MA1-01.dxf S-MA1-08.dxf --mesh T10@300 --cover 25 --lap 0.5 -o shop.dxf --bbs bbs.xlsx
 """
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import argparse
 import sys
 from collections import defaultdict
 
+from ..checks import check_slab_mesh, dxf_lines
+from ..codes import CodeRules
 from ..dxf.office import read_office_set
 from ..dxf.reader import UNIT_SCALES
 from .bbs_excel import export_bbs
@@ -26,6 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--stock", type=float, default=12.0, help="طول السيخ التجاري (م)")
     s.add_argument("--step", type=float, default=ROUND_UP, help="تقريب طول قطعة القفل لأعلى (م)")
     s.add_argument("--layers", default="BT", choices=["B", "T", "BT"], help="B سفلي، T علوي")
+    s.add_argument("--pt", action="store_true", help="بلاطة بوست تنشن (لو لوحات الكابلات مش مع الملفات)")
+    s.add_argument("--code", choices=["ECP", "ACI"], help="الافتراضي: ACI للبوست تنشن و ECP لغيره (قاعدة المكتب)")
+    s.add_argument("--fc", type=float, default=35, help="fcu للمصري أو f'c للأمريكي (N/mm²)")
+    s.add_argument("--fy", type=float, help="الافتراضي 420 للأمريكي و 400 للمصري")
     s.add_argument("--units", choices=list(UNIT_SCALES))
     s.add_argument("-o", "--out", required=True, help="ملف DXF الناتج")
     s.add_argument("--bbs", help="ملف Excel لجدول التفريد")
@@ -47,9 +53,14 @@ def main(argv: list[str] | None = None) -> int:
              f"COVER {args.cover:g} mm AT SLAB EDGES AND OPENINGS",
              f"LAP LENGTH {args.lap * 1000:.0f} mm - STOCK BAR {args.stock:g} m - STAGGER LAPS",
              "ADDITIONAL BARS (TOP OVER COLUMNS / AROUND OPENINGS) NOT INCLUDED"]
+    pt = args.pt or bool(o.tendons or o.system)
+    code = args.code or ("ACI" if pt else "ECP")
+    rules = CodeRules(code, args.fc, args.fy or (420 if code == "ACI" else 400))
+    checks = check_slab_mesh(rules, o.thickness, dia, sp, args.cover, args.lap, pt, args.layers)
+    notes += [""] + dxf_lines(checks, rules.name)
     write_slab_sheet(args.out, o.outline, o.opening_loops, groups, items, name, notes)
     if args.bbs:
-        export_bbs(items, args.bbs, name, notes)
+        export_bbs(items, args.bbs, name, notes, checks)
     by = defaultdict(float)
     for it in items:
         by[it.dia] += it.weight
@@ -57,6 +68,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{name}: {len(items)} رقم سيخ، {pieces} قطعة")
     for d in sorted(by):
         print(f"  T{d:g}: {by[d]:.0f} كجم")
+    print(f"مراجعة التفاصيل ({rules.name}{'، بلاطة بوست تنشن' if pt else ''}):")
+    for c in checks:
+        print(f"  {'✓' if c.ok else '✗'} {c.item}: مطلوب {c.required}، موجود {c.provided} — {c.status}")
+    if o.thickness is None:
+        print("تنبيه: سمك البلاطة مش مكتوب في اللوحة؛ شرط أقل تسليح ما اتراجعش.")
     for w in o.warnings:
         print(f"تنبيه: {w}")
     return 0
