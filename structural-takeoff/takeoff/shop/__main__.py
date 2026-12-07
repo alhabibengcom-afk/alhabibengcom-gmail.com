@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("slab", help="لوحة تسليح بلاطة (شبكة سفلي وعلوي) + BBS")
     s.add_argument("files", nargs="+", help="لوحة أبعاد الخرسانة (وأي لوحات تانية من نفس الدور)")
-    s.add_argument("--mesh", default="T10@300", help="القطر@المسافة لكل اتجاه، مثلاً T10@300")
+    s.add_argument("--mesh", help="القطر@المسافة لكل اتجاه، مثلاً T10@300 (الافتراضي من ملاحظات لوحة الحديد الإضافي)")
     s.add_argument("--cover", type=float, default=25, help="الغطاء عند حرف البلاطة والفتحات (مم)")
     s.add_argument("--lap", type=float, default=0.5, help="طول الوصلة (م)")
     s.add_argument("--stock", type=float, default=12.0, help="طول السيخ التجاري (م)")

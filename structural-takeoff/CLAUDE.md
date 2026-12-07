@@ -10,6 +10,7 @@
 - قراءة DXF في `takeoff/dxf/` (ezdxf؛ layers قوالب المكتب S-COL/S-FNDN/ST-* متعرفة في `OFFICE_LAYER_ALIASES`): `reader.py` (مستطيلات/كتابة بالمتر)، `recognize.py` (layer + كتابة + يدوي، وتجميع لعناصر)، `template.py`. الشاشة في `gui/dxf_dialog.py`. رسومات الاختبار بتتولد في `tests/dxf_fixtures.py`.
 - لوحات المكتب للبوست تنشن (S-SLAB-EDGE, S-TENDON-*, S-STR-BUB ...) في `takeoff/dxf/office.py`؛ الرسومات بالمتر ومن غير $INSUNITS.
 - الرسومات التنفيذية في `takeoff/shop/`: `slab.py` (شبكة البلاطة، قص الأسياخ، أرقام الأسياخ)، `draw.py` (DXF بالمتر)، `bbs_excel.py`، والأوامر `python -m takeoff.shop slab ...`.
+- لوحة الحديد الإضافي (S-RFT-LBL: عدد فوق السيخ و L= تحته) في `shop/rft_sheet.py`؛ بتطابق إكسل المكتب بالظبط بأوزان الجدول.
 - مراجعة تفاصيل التسليح على الكود في `takeoff/checks.py` (القيم والمراجع في `codes.py`: `DETAIL_ECP`/`DETAIL_ACI`). قيم ECP كلها verified=False لحد ما توصل نسخة سليمة من الكود.
 - المساعد الذكي `takeoff/assistant.py`: Ollama على سيرفر المكتب الداخلي (TAKEOFF_AI_HOST / TAKEOFF_AI_MODEL)؛ أي عنوان على النت مرفوض، وبيشرح أرقام البرنامج وما بيحسبش.
 - شاشات الأدوات في `gui/tools_dialogs.py` (لوحة التسليح، المساعد). المنطق المشترك للوحة في `shop/run.py`.
