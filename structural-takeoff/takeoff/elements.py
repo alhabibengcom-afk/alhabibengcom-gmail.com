@@ -8,7 +8,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from .codes import PT_OFFICE, REF_PT_OFFICE, REF_STRAND, STRANDS, CodeRules
+from .codes import BEAM_OFFICE, PT_OFFICE, REF_BEAM_OFFICE, REF_PT_OFFICE, REF_STRAND, STRANDS, CodeRules
 from .rebar import BarItem, count_by_spacing
 
 ELEMENT_TYPES = {
@@ -236,7 +236,10 @@ def calc_beam(spec: dict, settings: Settings) -> ElementResult:
         Quantity("rc", "خرسانة مسلحة كمرات (أسفل البلاطة)", "m³", b * drop * L * n),
         Quantity("form", "شدات كمرات (قاع + جانبين)", "m²", (b + 2 * drop) * L * n),
     ]
-    _beam_bars(r, spec, name, n, settings, L, b, h, sup, cover)
+    if spec.get("spans"):
+        _beam_bars_office(r, spec, name, n, settings, b, h, sup, cover)
+    else:
+        _beam_bars(r, spec, name, n, settings, L, b, h, sup, cover)
     r.bars += _extra_bars(name, spec, n, settings)
     return r
 
@@ -288,6 +291,45 @@ def _beam_bars(r: ElementResult, spec: dict, name: str, n: int, settings: Settin
                            settings))
 
 
+def _beam_bars_office(r: ElementResult, spec: dict, name: str, n: int, settings: Settings, b: float, h: float,
+                      sup: float, cover: float) -> None:
+    """كمرة مستمرة على بحور (من جدول الكمرات): علوي عند كل ركيزة، سفلي مستمر، skin، وكانات بمنطقتين."""
+    spans = [float(x) for x in spec["spans"]]
+    if not spans or any(x <= 0 for x in spans):
+        raise ValueError(f"العنصر {name}: البحور (spans) لازم تكون أطوال موجبة")
+    k = BEAM_OFFICE
+    settings.rules.used[str(REF_BEAM_OFFICE)] = REF_BEAM_OFFICE
+    total, bend = sum(spans), k["bottom_bend"]
+    bot = spec.get("bottom") or {}
+    if bot:
+        dia, nb = _num(bot, "dia", name), _int(bot, "n", name)
+        r.bars.append(_bar(name, "B1", f"تسليح سفلي مستمر {nb}Ø{int(dia)}", dia, "مستمر + ثنية الطرفين",
+                           [bend, total, bend], nb, n, settings))
+    top = spec.get("top") or {}
+    if top:
+        dia, nt = _num(top, "dia", name), _int(top, "n", name)
+        lens: dict[float, int] = {}
+        for i in range(len(spans) + 1):
+            left = spans[i - 1] if i > 0 else 0.0
+            right = spans[i] if i < len(spans) else 0.0
+            end = i in (0, len(spans))
+            L = k["top_extent"] * (left + right) + (k["end_anchor"] if end else sup)
+            lens[round(L, 3)] = lens.get(round(L, 3), 0) + nt
+        for j, (L, cnt) in enumerate(sorted(lens.items()), 1):
+            r.bars.append(_bar(name, f"T{j}", f"تسليح علوي عند الركائز Ø{int(dia)}", dia, "مستقيم", [L], cnt, n,
+                               settings, top=True))
+    skin = spec.get("skin") or {}
+    if skin:
+        dia, ns = _num(skin, "dia", name), _int(skin, "n", name)
+        r.bars.append(_bar(name, "SK", f"حديد جانبي (skin) {ns}Ø{int(dia)}", dia, "مستقيم", [total + 2 * bend],
+                           ns, n, settings))
+    st = spec.get("stirrups") or {}
+    sdia, s_end = _num(st, "dia", name), _num(st, "s", name)
+    cnt = sum(2 * math.ceil(k["stirrup_end_zone"] * x / (s_end / 1000.0) - 1e-9)
+              + math.ceil((1 - 2 * k["stirrup_end_zone"]) * x / (k["stirrup_mid"] / 1000.0) - 1e-9) for x in spans)
+    r.bars.append(_stirrup(name, "S1", sdia, b - 2 * cover, h - 2 * cover, cnt, n, settings))
+
+
 def calc_tie_beam(spec: dict, settings: Settings) -> ElementResult:
     """الميدة: على الأرض فوق خرسانة عادية، شدات الجانبين بس."""
     name = spec.get("name", "ميدة")
@@ -309,7 +351,10 @@ def calc_tie_beam(spec: dict, settings: Settings) -> ElementResult:
             q.value = (b + 2 * p_pc) * L * t_pc * n
         elif q.key == "form_pc":
             q.value = 2 * L * t_pc * n
-    _beam_bars(r, spec, name, n, settings, L, b, h, sup, cover)
+    if spec.get("spans"):
+        _beam_bars_office(r, spec, name, n, settings, b, h, sup, cover)
+    else:
+        _beam_bars(r, spec, name, n, settings, L, b, h, sup, cover)
     r.bars += _extra_bars(name, spec, n, settings)
     return r
 

@@ -166,3 +166,39 @@ def test_office_cli(sheets, tmp_path, capsys):
     out = tmp_path / "p.json"
     assert main(["office", str(conc), str(pt), "--to-project", str(out)]) == 0
     assert "كابلات: 2" in capsys.readouterr().out and os.path.exists(out)
+
+
+def test_beam_schedule_sheet(tmp_path):
+    """جدول الكمرات (S-DET-TXT): البحور والتسليح من نفس العمود، والقطاع من العنوان."""
+    doc = ezdxf.new()
+    msp = doc.modelspace()
+    _text(msp, "S-SHEET-TEXT", "EDGE BEAMS 250x700", (0, 10))
+    _text(msp, "S-DET-TXT", "B1  spans 4.00 + 6.00 m", (0, 8))
+    _text(msp, "S-DET-TXT", "TOP 3T16  BOT 2T16", (0, 7))
+    _text(msp, "S-DET-TXT", "STIRRUPS T10@200 (2 legs); skin 1T12 e.f.", (0, 6))
+    _text(msp, "S-DET-TXT", "B2  spans 5.00 m", (10, 8))
+    _text(msp, "S-DET-TXT", "BOT 4T18", (10, 7))
+    _text(msp, "S-DET-TXT", "STIRRUPS T8@150", (10, 6))
+    p = str(tmp_path / "sched.dxf")
+    doc.saveas(p)
+    s = read_office_set([p])
+    b1, b2 = s.beam_schedule["B1"], s.beam_schedule["B2"]
+    assert b1["spans"] == [4.0, 6.0] and (b1["b"], b1["h"]) == (0.25, 0.7)
+    assert b1["top"] == {"n": 3, "dia": 16} and b1["bottom"] == {"n": 2, "dia": 16}
+    assert b1["stirrups"] == {"dia": 10, "s": 200} and b1["skin"] == {"n": 2, "dia": 12}
+    assert "top" not in b2 and b2["bottom"] == {"n": 4, "dia": 18} and b2["stirrups"] == {"dia": 8, "s": 150}
+
+
+def test_beam_office_rules_hand_calc():
+    """بحور 4+6، ركائز 0.5: علوي 0.3(يمين+شمال)+0.5، سفلي وskin 10+2×0.3، كانات @200 في ربع البحر و@200 في النص."""
+    r = run({"code": "ECP", "concrete_strength": 35, "fy": 500, "elements": [
+        {"type": "beam", "name": "B1", "b": 0.25, "h": 0.7, "length": 10, "support_width": 0.5,
+         "spans": [4, 6], "top": {"n": 3, "dia": 16}, "bottom": {"n": 2, "dia": 16},
+         "skin": {"n": 2, "dia": 12}, "stirrups": {"dia": 10, "s": 200}}]})
+    bars = {b.mark: b for b in r.elements[0].bars}
+    assert bars["B1"].segments == [0.3, 10.0, 0.3] and bars["B1"].n_per_element == 2
+    assert [bars[m].segments[0] for m in ("T1", "T2", "T3")] == [1.7, 2.3, 3.5]
+    assert all(bars[m].n_per_element == 3 for m in ("T1", "T2", "T3"))
+    assert bars["SK"].segments == [10.6]
+    # بحر 4: 2×5 + 10 = 20؛ بحر 6: 2×8 + 15 = 31
+    assert bars["S1"].n_per_element == 51

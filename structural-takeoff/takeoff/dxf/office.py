@@ -62,6 +62,7 @@ class OfficeSet:
     drops: list[dict] = field(default_factory=list)
     columns: Counter = field(default_factory=Counter)                       # (قصير، طويل) → عدد
     beams: list[dict] = field(default_factory=list)
+    beam_schedule: dict[str, dict] = field(default_factory=dict)   # من لوحة قطاعات الكمرات (S-DET-TXT)
     wall_lines: float = 0.0
     tendons: list[Tendon] = field(default_factory=list)
     drawn_chairs: int = 0
@@ -470,6 +471,41 @@ def _read_tendons(sh: _Sheet, out: OfficeSet, seen: set) -> None:
     out.dead_bars += sum(1 for e in sh.msp.query("LINE") if e.dxf.layer.upper() == "S-DEAD")
 
 
+BEAM_HEAD_RE = re.compile(r"^(?P<name>[A-Z]+\d+)\s+spans?\s+(?P<spans>[\d.+\s]+?)\s*m?$", re.I)
+BARS_RE = re.compile(r"(?P<pos>TOP|BOT)\s+(?P<n>\d+)\s*T\s*(?P<dia>\d{1,2})", re.I)
+STIR_RE = re.compile(r"STIRRUPS?\s+T\s*(?P<dia>\d{1,2})\s*@\s*(?P<s>\d+)(?:\s*\((?P<legs>\d)\s*legs?\))?", re.I)
+SKIN_RE = re.compile(r"skin\s+(?P<n>\d+)\s*T\s*(?P<dia>\d{1,2})\s*(?P<ef>e\.?f\.?)?", re.I)
+SECTION_RE = re.compile(r"(\d{3})\s*[xX×*]\s*(\d{3})")
+
+
+def _read_beam_schedule(sh: _Sheet, out: OfficeSet) -> None:
+    """جدول الكمرات: "B1  spans 5.44 m" وتحتها TOP/BOT والكانات والـ skin في نفس العمود."""
+    texts = sh.texts("S-DET-TXT")
+    size = next((SECTION_RE.search(t) for t, _ in sh.texts("S-SHEET-TEXT") if SECTION_RE.search(t)), None)
+    for t, p in texts:
+        m = BEAM_HEAD_RE.match(t)
+        if not m:
+            continue
+        spans = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", m.group("spans"))]
+        below = " ".join(u for u, q in sorted(texts, key=lambda tq: -tq[1][1])
+                         if abs(q[0] - p[0]) < 0.5 and 0 < p[1] - q[1] < 3.5)
+        beam: dict = {"spans": spans}
+        for b in BARS_RE.finditer(below):
+            beam["top" if b.group("pos").upper() == "TOP" else "bottom"] = {"n": int(b.group("n")),
+                                                                            "dia": int(b.group("dia"))}
+        st = STIR_RE.search(below)
+        if st:
+            beam["stirrups"] = {"dia": int(st.group("dia")), "s": int(st.group("s"))}
+            if st.group("legs") and st.group("legs") != "2":
+                out.warnings.append(f"{m.group('name')}: كانات {st.group('legs')} فرع؛ اتحسبت فرعين بس.")
+        sk = SKIN_RE.search(below)
+        if sk:
+            beam["skin"] = {"n": int(sk.group("n")) * (2 if sk.group("ef") else 1), "dia": int(sk.group("dia"))}
+        if size:
+            beam["b"], beam["h"] = int(size.group(1)) / 1000.0, int(size.group(2)) / 1000.0
+        out.beam_schedule[m.group("name").upper()] = beam
+
+
 def read_office_set(paths: list[str], units: str | None = None) -> OfficeSet:
     """اقرا مجموعة لوحات (أبعاد خرسانة + لوحات كابلات) لنفس البلاطة."""
     out = OfficeSet()
@@ -493,6 +529,8 @@ def read_office_set(paths: list[str], units: str | None = None) -> OfficeSet:
             out.warnings.append(f"{sh.name}: كابلات من غير دواير أسلاك (لوحة تفاصيل غالباً)؛ ما اتحسبتش.")
         if "S-SLAB-EDGE" in layers:
             sheets.append((has_tendons, sh))
+        if "S-DET-TXT" in layers:
+            _read_beam_schedule(sh, out)
     # الخرسانة من لوحة واحدة بس (لوحات الكابلات فيها نفس الخلفية)؛ الأفضلية للوحة من غير كابلات
     if sheets:
         sheets.sort(key=lambda hs: hs[0])
@@ -520,6 +558,16 @@ def read_office_set(paths: list[str], units: str | None = None) -> OfficeSet:
     if not paths:
         out.warnings.append("مفيش لوحات.")
     return out
+
+
+def _apply_schedule(el: dict, row: dict) -> None:
+    """بيانات جدول الكمرات: الطول = مجموع البحور، والتسليح والقطاع من الجدول."""
+    el["length"] = round(sum(row["spans"]), 3)
+    for k in ("spans", "top", "bottom", "stirrups", "skin", "b", "h"):
+        if k in row:
+            el[k] = row[k]
+    if "top" not in row:
+        el.pop("top", None)
 
 
 def office_to_elements(s: OfficeSet, existing_names: list[str]) -> tuple[list[dict], list[str]]:
@@ -576,21 +624,52 @@ def office_to_elements(s: OfficeSet, existing_names: list[str]) -> tuple[list[di
     if s.columns:
         warnings.append("الأعمدة: الارتفاع والتسليح افتراضيين؛ راجعهم على جدول الأعمدة.")
 
-    for bm in s.beams:
-        el = new_element("beam", names)
-        nm = bm.get("name")
-        if nm and nm not in names:
-            el["name"] = nm
-        el["b"], el["length"] = bm["b"], bm["length"]
-        if "h" in bm:
-            el["h"] = bm["h"]
-        else:
-            warnings.append(f"{el['name']}: عمق الكمرة مش مكتوب؛ افتراضي.")
-        if s.thickness:
-            el["slab_thickness"] = s.thickness
-        el["source"] = src
-        names.append(el["name"])
-        elements.append(el)
-    if s.beams:
+    if s.beam_schedule:
+        # جدول الكمرات هو المرجع؛ كمرات لوحة الأبعاد بتتطابق معاه بالطول للمراجعة بس
+        sup = max(s.columns, key=s.columns.get)[0] if s.columns else None
+        for nm, row in s.beam_schedule.items():
+            el = new_element("beam", names)
+            el["name"] = nm if nm not in names else el["name"]
+            if s.thickness:
+                el["slab_thickness"] = s.thickness
+            if sup:
+                el["support_width"] = sup
+            el["source"] = {"sheets": s.sheets, "from": "beam schedule"}
+            _apply_schedule(el, row)
+            names.append(el["name"])
+            elements.append(el)
+        free = dict(s.beam_schedule)
+        for bm in s.beams:
+            near = min(free.items(), key=lambda kv: abs(sum(kv[1]["spans"]) - bm["length"]), default=None)
+            if near is None or abs(sum(near[1]["spans"]) - bm["length"]) > 0.1 * bm["length"]:
+                warnings.append(f"لوحة الأبعاد: كمرة {bm.get('name') or ''} طولها {bm['length']:.2f} م ومالهاش "
+                                f"مقابل في جدول الكمرات.")
+                continue
+            del free[near[0]]
+            if bm.get("name") and bm["name"].upper() != near[0]:
+                warnings.append(f"مراجعة الرسمة: الكمرة المكتوب عليها {bm['name']} في لوحة الأبعاد طولها "
+                                f"{bm['length']:.2f} م، وده طول {near[0]} في جدول الكمرات؛ راجع تسمية الكمرات.")
+        for nm in free:
+            warnings.append(f"مراجعة الرسمة: {nm} موجودة في جدول الكمرات ومش ظاهرة في لوحة الأبعاد.")
+    else:
+        for bm in s.beams:
+            el = new_element("beam", names)
+            nm = bm.get("name")
+            if nm and nm not in names:
+                el["name"] = nm
+            el["b"], el["length"] = bm["b"], bm["length"]
+            if "h" in bm:
+                el["h"] = bm["h"]
+            else:
+                warnings.append(f"{el['name']}: عمق الكمرة مش مكتوب؛ افتراضي.")
+            if s.thickness:
+                el["slab_thickness"] = s.thickness
+            el["source"] = src
+            names.append(el["name"])
+            elements.append(el)
+    if s.beams and not s.beam_schedule:
         warnings.append("الكمرات: التسليح افتراضي؛ راجعه على لوحة الكمرات.")
+    elif s.beam_schedule:
+        warnings.append("الكمرات: التسليح من جدول الكمرات بقواعد المكتب (علوي 0.3Ln، سفلي مستمر، كانات L/4)؛ "
+                        "التثبيت الطرفي 0.5 م والثنية 0.3 م تقديري.")
     return elements, warnings
