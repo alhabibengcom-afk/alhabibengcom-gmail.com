@@ -75,3 +75,50 @@ def test_cli(tmp_path, capsys):
     assert "محارة حوائط داخلية" in capsys.readouterr().out
     from openpyxl import load_workbook
     assert load_workbook(out).sheetnames == ["ملخص", "مراجعة", "الشيتات"]
+
+
+def _str_book(path):
+    wb = Workbook()
+    wb.remove(wb.active)
+    fh = ["Type Mark", "Count", "Length", "Width", "Thickness", "Volume", "Total Volume"]
+    _sheet(wb, "1.PC", "PC Foundation Schedule", fh, [""] * 7,
+           [["P.C F1", "2", "5.70 m", "4.40 m", "0.10 m", "2.51 m³", "5.02 m³"],
+            ["P.C F2", "3", "3.00 m", "3.00 m", "0.10 m", "0.90 m³", "1.50 m³"]],
+           ["Grand total: 5", "", "", "", "", "", "6.52 m³"])
+    _sheet(wb, "2.RC", "R.C Foundation Schedule", fh, [""] * 7,
+           [["R.C F1", "2", "4.90 m", "3.60 m", "0.80 m", "14.11 m³", "28.22 m³"],
+            ["R.C F3", "1", "2.00 m", "2.00 m", "0.60 m", "2.40 m³", "2.40 m³"]],
+           ["Grand total: 3", "", "", "", "", "", "30.62 m³"])
+    _sheet(wb, "3.COL", "Structural Column Schedule",
+           ["Base Level", "Top Level", "Mark", "Type", "B", "H", "Count", "Length", "Volume"], [""] * 9,
+           [["010-STR-GS", "011-STR-1S", "C1", "C1", "40 cm", "60 cm", "2", "3.00 m", "1.30 m³"]],
+           ["Grand total: 2", "", "", "", "", "", "", "", "1.30 m³"])
+    _sheet(wb, "4.SL", "Structural Slab Schedule", ["Level", "Type", "Count", "Thickness", "Area", "Volume"], [""] * 6,
+           [["010-STR-GS", "Slab 20cm", "1", "0.20 m", "100 m²", "20 m³"],
+            ["010-STR-GS", "Drop 20cm", "1", "0.20 m", "9 m²", "0.27 m³"]],
+           ["Grand total: 2", "", "", "", "", "20.27 m³"])
+    _sheet(wb, "5.BM", "Structural Beam Schedule", ["Reference Level", "Type", "Mark", "Count", "Cut Length", "Volume"],
+           [""] * 6, [["010-STR-GS", "B1 25*60 cm", "", "1", "10.00 m", "1.20 m³"]],
+           ["Grand total: 1", "", "", "", "", "1.20 m³"])
+    _sheet(wb, "All", "All Schedules", ["x"], [""], [["1"]], ["Grand total: 1"])
+    wb.save(path)
+
+
+def test_structural_schedules(tmp_path):
+    p = tmp_path / "str.xlsx"
+    _str_book(p)
+    sheets = read_workbook(p)
+    s = summarize(sheets)
+    # الكمية = Total Volume مش الحجم × العدد
+    assert abs(sum(s[("pc_foundation", "P.C F2")].values()) - 1.50) < 1e-6
+    assert abs(sum(s[("columns", "C1 (C1)")].values()) - 1.30) < 1e-6
+    assert set(s[("columns", "C1 (C1)")]) == {"GS"}
+    notes = "\n".join(review(sheets))
+    assert "P.C F2 العدد 3 × 0.90 = 2.70" in notes            # Total Volume ≠ العدد × الحجم
+    assert "P.C F1 العدد" not in notes                         # F1: 2 × 2.51 = 5.02 مظبوطة
+    assert "قواعد مسلحة من غير عادية في الجدول: F3" in notes
+    assert "عادية من غير قاعدة مسلحة بنفس الاسم: F2" in notes
+    assert "Drop 20cm: 1 صف حجمهم = المساحة × 3–3 سم" in notes
+    assert "1 من 1 صف حجمهم أقل من B×H" in notes               # 0.4×0.6×3×2=1.44 > 1.30
+    assert "الحجم صافي بعد خصم تقاطع البلاطات (متوسط 0.80" in notes  # 1.2 / (0.25×0.6×10)
+    assert "بروز العادية" not in notes                         # F1: 0.40 من الجهتين

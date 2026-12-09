@@ -4,7 +4,7 @@ from __future__ import annotations
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from .schedules import KIND_NAME, KINDS, Sheet, floors_in, review, summarize
+from .schedules import KIND_NAME, KIND_ORDER, Sheet, floors_in, review, summarize
 
 HEAD = PatternFill("solid", fgColor="DDEBF7")
 
@@ -21,7 +21,7 @@ def export(sheets: list[Sheet], path: str, title: str = "الحصر المعما
     ws.append(["البند", "النوع", "الوحدة"] + floors + ["الإجمالي"])
     for c in ws[2]:
         c.font, c.fill, c.alignment = Font(bold=True), HEAD, Alignment(horizontal="center")
-    order = [k for k, *_ in KINDS]
+    order = list(dict.fromkeys(KIND_ORDER))
     for kind in order:
         keys = sorted(t for (k, t) in s if k == kind)
         if not keys:
