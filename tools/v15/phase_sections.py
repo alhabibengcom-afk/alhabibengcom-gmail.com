@@ -63,11 +63,11 @@ def build(B, units, OFFER, PHASE2, BACK, t, num, FLOOR, pre=''):
                           f'<svg viewBox="0 0 {VB[0]} {VB[1]}" role="img" aria-label="{FLOOR[f]}"><defs><mask id="m-{key}-{f}">'
                           f'<rect width="{VB[0]}" height="{VB[1]}" fill="#fff"/>{mask}</mask></defs>'
                           f'<image href="assets/plan-v15-{f}.webp" width="{VB[0]}" height="{VB[1]}"/>'
-                          f'<rect width="{VB[0]}" height="{VB[1]}" fill="#f7f4ee" opacity=".78" mask="url(#m-{key}-{f})"/>{"".join(shapes)}</svg>'
+                          f'<rect width="{VB[0]}" height="{VB[1]}" fill="#f4f6fd" opacity=".78" mask="url(#m-{key}-{f})"/>{"".join(shapes)}</svg>'
                           f'</figure>{table}</div>')
         legend = ('<ul class="hp-plegend"><li><i class="a"></i>' + t('متاحة للإيجار، اضغط لفتح الوحدة', 'For lease, tap to open the unit') + '</li>'
                   '<li><i class="n"></i>' + t('ضمن المرحلة وغير معروضة للإيجار', 'In this phase, not offered for lease') + '</li>'
-                  + ('<li><i class="b"></i>' + t('تنضم للمرحلة الثانية مع الوحدة الأمامية', 'Can join phase two with the front unit') + '</li>' if key == 'p3' and BACK else '')
+                  + ('<li><i class="b"></i>' + t('تنضم للمرحلة الأولى مع الوحدة الأمامية', 'Can join phase 1 with the front unit') + '</li>' if key == 'p3' and BACK else '')
                   + '</ul>')
         return (f'<section class="section hp-phase" id="{"phase2" if key == "p2" else "phase3"}"><div class="wrap"><span class="over">{over}</span>'
                 f'<h2>{title}</h2><p class="hp-plead">{lead}</p>'
@@ -78,16 +78,17 @@ def build(B, units, OFFER, PHASE2, BACK, t, num, FLOOR, pre=''):
     byid = {u['id']: u for u in units}
     p3 = {u['id'] for u in units if u['id'] not in p2}
     hyper = byid.get('B01')
-    s2 = section('p2', p2, ['g', 'f1'], 'PHASE TWO · JUNE 2027',
-                 t('المرحلة الثانية · تشغيل يونيو ٢٠٢٧', 'Phase two · opening June 2027'), t('يونيو ٢٠٢٧', 'June 2027'),
-                 t('وحدات الأرضي المطلة على البلازا: المطاعم بتراساتها الخارجية، وواجهة الأزياء، والشوروم والبنوك، ومعها في الدور الأول الفود كورت والبنك والشوروم الدوبلكس.',
-                   'The ground-floor units facing the plaza: restaurants with outdoor terraces, the fashion frontage, showrooms and banks, plus the first-floor food court and the duplex bank and showroom.'),
-                 [], [t('التراسات الخارجية للمطاعم غير محسوبة في مساحة الوحدة.', 'Restaurant outdoor terraces are not counted in the unit area.')])
-    s3 = section('p3', p3, ['b1', 'g', 'f1', 'f2'], 'PHASE THREE · DECEMBER 2027',
-                 t('المرحلة الثالثة · تشغيل ديسمبر ٢٠٢٧', 'Phase three · opening December 2027'), t('ديسمبر ٢٠٢٧', 'December 2027'),
-                 t('باقي المحلات التجارية بالكامل في الأدوار الأربعة، ومعها الهايبر ماركت في البدروم.',
-                   'All remaining shops on the four levels, together with the basement hypermarket.'),
-                 [(num(hyper['area']) + ' م²', t('الهايبر ماركت في البدروم', 'hypermarket in the basement'))] if hyper else [],
-                 [])
+    s2 = section('p2', p2, ['g', 'f1', 'b1'], 'PHASE 1 · JUNE 2027',
+                 t('المرحلة الأولى · تشغيل يونيو ٢٠٢٧', 'Phase 1 · opening June 2027'), t('يونيو ٢٠٢٧', 'June 2027'),
+                 t('تشمل البلازا والتراسات والواجهات ودوبلكساتها والفود كورت، إلى جانب الهايبر ماركت والوحدات الثلاث أمامه. الاستلام للتجهيز من يناير ٢٠٢٧.',
+                   'Covers the plaza, terraces, façades and their duplexes, and the food court, plus the hypermarket and the three units in front of it. Fit-out handover from January 2027.'),
+                 [(num(hyper['area']) + ' م²', t('الهايبر ماركت مؤجر حاليًا ويفتتح في يونيو', 'hypermarket, already leased, opens in June'))] if hyper else [], [t('التراسات الخارجية للمطاعم غير محسوبة في مساحة الوحدة.', 'Restaurant outdoor terraces are not counted in the unit area.')])
+    s3 = section('p3', p3, ['g', 'f1', 'f2'], 'PHASE 2 · DECEMBER 2027',
+                 t('المرحلة الثانية · تشغيل ديسمبر ٢٠٢٧', 'Phase 2 · opening December 2027'), t('ديسمبر ٢٠٢٧', 'December 2027'),
+                 t('تشمل وحدات داخلية بالأرضي والأول، ووحدات الدور الثاني. الاستلام للتجهيز من يوليو ٢٠٢٧.',
+                   'Covers interior units on the ground and first floors and the second-floor units. Fit-out handover from July 2027.'),
+                 [],
+                 [t('الوحدات G25-27 وG29-31 وG33-35 وG37 ضمن طرح ديسمبر. يمكن ضمّ أي منها إلى يونيو إذا استأجرها مستأجر المحل الأمامي الملاصق لها.',
+                    'Units G25-27, G29-31, G33-35 and G37 are in the December release; any of them can move to June if leased by the tenant of the adjoining front shop.')])
     t('م²', 'm²')
     return s2, s3

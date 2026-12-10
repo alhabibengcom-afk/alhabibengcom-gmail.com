@@ -14,8 +14,8 @@
   "fullscreen"
  ],
  "orientation": "any",
- "background_color": "#1f362d",
- "theme_color": "#1f362d",
+ "background_color": "#f4f6fd",
+ "theme_color": "#1b2326",
  "icons": [
   {
    "src": "app/icon-192.png",

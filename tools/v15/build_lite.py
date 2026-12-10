@@ -27,7 +27,7 @@ def num(v, d=2):
 
 
 t('الوحدات المتاحة والمخططات', 'Available units and plans'); t('المالك والمطوّر', 'The owner'); t('تواصل مع فريق التأجير', 'Contact the leasing team')
-t('الأنشطة التي تفتح مع المرحلة الأولى', 'Venues opening with phase one'); t('تم نسخ رابط الدليل.', 'Link copied.'); t('مشاركة على واتساب', 'Share on WhatsApp'); t('صورة من هابينس بلازا', 'Happiness Plaza photo')
+t('الأنشطة التي تفتح مع الأنشطة العاملة حاليًا', 'Venues operating now'); t('تم نسخ رابط الدليل.', 'Link copied.'); t('مشاركة على واتساب', 'Share on WhatsApp'); t('صورة من هابينس بلازا', 'Happiness Plaza photo')
 NAMES_EN = {'جيم Guru Fit': 'Guru Fit gym', 'نادي صحي نسائي AURA': 'AURA women’s spa', 'مطعم بوخارست بلاك': 'Bokharest Black restaurant', 'ألعاب أطفال Joy Park': 'Joy Park kids’ play', 'فندق بلازا · ١٤ غرفة وجناحًا': 'Plaza Hotel · 14 rooms and suites', 'سندوتشات خفيفة وآيس كريم Joy Bites': 'Joy Bites sandwiches and ice cream', 'صيدلية هابينس': 'Happiness Pharmacy'}
 for _k, _v in NAMES_EN.items(): t(_k, _v)
 FLOOR = {'b1': 'البدروم', 'g': 'الأرضي', 'f1': 'الأول', 'f2': 'الثاني'}
@@ -40,10 +40,10 @@ for _f, (_ha, _he) in HEIGHT.items():
                          _he + 'glass shopfront 2.80 m high; power is in place.' if _he else 'Glass shopfront 2.80 m high; power is in place.')
     SPECS[_f, True] = t(_ha + ('و' if _ha else '') + 'واجهة زجاجية بارتفاع ٢٫٨٠ م، والكهرباء والمياه والصرف والغاز ودكت شفاط الهود جاهزة لأنها وحدة مطاعم.',
                         (_he + 'glass shopfront 2.80 m high' if _he else 'Glass shopfront 2.80 m high') + '; power, water, drainage, gas and a hood exhaust duct are in place as a food and beverage unit.')
-# operating phases (owner, Nov 2026): phase one runs now; phase two June 2027; everything else incl. hypermarket December 2027
+# operating phases (owner, Nov 2026): the current operation runs now; phase 1 June 2027; everything else incl. hypermarket December 2027
 PHASE2 = ['G39', 'G40', 'G41', 'G42', 'G42-1', 'G26-28', 'G30-32', 'G34-36', 'G38',
           'G06', 'G07-12', 'G08', 'G09', 'G11', 'G12-14', 'G13', 'G15', 'G16-21', 'F16-20']
-BACK = {}  # owner removed the 'joins phase two' option (30 Nov 2026)
+BACK = {'G25-27': 'G26-28', 'G29-31': 'G30-32', 'G33-35': 'G34-36', 'G37': 'G38'}  # v14 (Dec 2026): may move to June with the front unit
 
 # Optional overrides from the Drive sheet (written by tools/auto/sync_units.py): phase-two units and glass heights.
 import os as _os
@@ -53,10 +53,10 @@ if _os.path.exists(B + '/site-config.json'):
     PHASE2 = _cfg.get('phase2') or PHASE2
     GLASS = _cfg.get('glass') or {}
 P2 = t('يونيو ٢٠٢٧', 'June 2027'); P3 = t('ديسمبر ٢٠٢٧', 'December 2027')
-PH_NOTE2 = t('ضمن المرحلة الثانية، والتشغيل في يونيو ٢٠٢٧.', 'Part of phase two, opening in June 2027.')
-PH_NOTE3 = t('ضمن المرحلة الثالثة، والتشغيل في ديسمبر ٢٠٢٧.', 'Part of phase three, opening in December 2027.')
-PH_BACK = {k: t(f'ضمن المرحلة الثالثة (ديسمبر ٢٠٢٧)، وتنضم للمرحلة الثانية (يونيو ٢٠٢٧) إذا استأجرها مستأجر الوحدة {v} الملاصقة لها من الظهر.',
-                f'Part of phase three (December 2027); it joins phase two (June 2027) if leased together with unit {v} directly behind it.') for k, v in BACK.items()}
+PH_NOTE2 = t('ضمن المرحلة الأولى، والتشغيل في يونيو ٢٠٢٧.', 'Part of phase 1, opening in June 2027.')
+PH_NOTE3 = t('ضمن المرحلة الثانية، والتشغيل في ديسمبر ٢٠٢٧.', 'Part of phase 2, opening in December 2027.')
+PH_BACK = {k: t(f'ضمن المرحلة الثانية (ديسمبر ٢٠٢٧)، وتنضم للمرحلة الأولى (يونيو ٢٠٢٧) إذا استأجرها مستأجر الوحدة {v} الملاصقة لها من الظهر.',
+                f'Part of phase 2 (December 2027); it joins phase 1 (June 2027) if leased together with unit {v} directly behind it.') for k, v in BACK.items()}
 def phase_of(uid):
     return 2 if uid in PHASE2 else 3
 CONTACT = t('تواصل مع فريق التأجير', 'Contact the leasing team')
@@ -157,8 +157,8 @@ for u in units:
     v['note'] = note
     v.pop('net', None)
     if u['id'] in SELF:
-        v['held'] = True; v['status'] = t('غير معروضة للإيجار', 'Not offered for lease')
-        v['title'] = {'B01': t('هايبر ماركت', 'Hypermarket'), 'G16-21': t('محل تجزئة', 'Retail store'), 'F16-20': t('محل تجزئة', 'Retail store')}.get(u['id'], v.get('title'))
+        v['held'] = True; v['status'] = t('مؤجر حاليًا', 'Currently leased')
+        v['title'] = {'B01': t('هايبر ماركت', 'Hypermarket'), 'G16-21': t('محل تجزئة', 'Retail store'), 'F16-20': t('معرض مؤجّر', 'Leased showroom'), 'G46': t('صيدلية', 'Pharmacy')}[u['id']]
     else:
         v['held'] = False; v['status'] = t('متاحة للإيجار', 'Available for lease')
     lite_units.append(v)
@@ -167,7 +167,7 @@ assert len([u for u in lite_units if not u['held']]) == len(OFFER), (len(lite_un
 slite = site[:i0] + json.dumps(lite_units, ensure_ascii=False, separators=(',', ':')) + site[i1:]
 # no booking form: contact the leasing team instead
 slite = re.sub(r'function booking\(u\)\{', 'function booking(u){window.HP_LAST_UNIT=u&&u.id;navigateSite("contact");return;', slite, count=1)
-slite = slite.replace("'لوحة تصميم هايبر ماركت الحبيب'", "'لوحة تصميم الهايبر ماركت'").replace('"المرحلة الثالثة · هايبر ماركت الحبيب"', '"المرحلة الثالثة · الهايبر ماركت"')
+slite = slite.replace("'لوحة تصميم هايبر ماركت الحبيب'", "'لوحة تصميم الهايبر ماركت'").replace('"المرحلة الأولى · الهايبر ماركت"', '"المرحلة الأولى · الهايبر ماركت"')
 t('لوحة تصميم الهايبر ماركت', 'Hypermarket design plan')
 open(B + '/site-lite.js', 'w', encoding='utf-8').write(slite)
 
@@ -203,19 +203,19 @@ def cut(sel_start, sel_end_tag):
     s = s[:i] + s[j:]
 
 
-rep('pro.css?v=15u', 'pro.css?v=15u')
+rep('pro.css?v=16', 'pro.css?v=16')
 # lite flag (static)
 s, nflag = re.subn(r'<script>\(function\(\)\{var (?:q=new URLSearchParams\(location\.search\),)?l=(?:q|new URLSearchParams\(location\.search\))\.get\("lite"\).*?</script>',
            '<script>window.HP_LITE=true;document.documentElement.classList.add("hp-lite")</script>', s, count=1, flags=re.S)
 assert nflag == 1, 'lite flag not set'
 # English dictionary + lite overrides
-rep('document.write(\'<script src="i18n-en.js?v=15p"><\\/script>\')',
-    'document.write(\'<script src="i18n-en.js?v=15p"><\\/script><script src="i18n-en-lite.js?v=14"><\\/script>\')')
+rep('document.write(\'<script src="i18n-en.js?v=15q"><\\/script>\')',
+    'document.write(\'<script src="i18n-en.js?v=15q"><\\/script><script src="i18n-en-lite.js?v=15"><\\/script>\')')
 # own scripts
-rep('<script src="site.js?v=15k"></script>', '<script src="site-lite.js?v=12"></script>')
-rep('<script src="unit-viewer.js?v=15c"></script>', '<script src="unit-viewer-lite.js?v=2"></script>')
-rep('<script src="lite.js?v=15b"></script>', '<script src="lite.js?v=4"></script>')
-rep('launcher.js?v=15f', 'launcher.js?v=15f')
+rep('<script src="site.js?v=15k"></script>', '<script src="site-lite.js?v=13"></script>')
+rep('<script src="unit-viewer.js?v=15c"></script>', '<script src="unit-viewer-lite.js?v=3"></script>')
+rep('<script src="lite.js?v=15c"></script>', '<script src="lite.js?v=4"></script>')
+rep('launcher.js?v=15h', 'launcher.js?v=15h')
 # links that would leave the simple page
 s = s.replace('href="./#', 'href="lite.html#').replace('href="?', 'href="lite.html?')
 rep('<link rel="manifest" href="manifest.webmanifest">', '<link rel="manifest" href="manifest.webmanifest">', need=False)
@@ -254,9 +254,9 @@ rep('مقصد التسوق الجديد لأهالي قنا · ١٤٤ وحدة �
 
 # owner (1.2, 1.4, 1.5, 5.1)
 rep("<b>٢٠٬٠٠٠ م²</b><span>أرض هابينس بلازا</span>", "<b>١٧٬٧٨٥ م²</b><span>" + t('أرض هابينس بلازا حسب العقود', 'Happiness Plaza site, per the contracts') + "</span>")
-rep('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه في المرحلة الأولى: ٧٬٠٠٠ م² من بدروم وثلاثة أدوار، وفندق بوتيك من ١٤ غرفة. اكتمل التنفيذ والتشطيبات، والمرحلة الأولى قيد التشغيل والافتتاح الرسمي في ديسمبر ٢٠٢٦.',
-    t('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه في المرحلة الأولى، وفيه فندق بوتيك من ١٤ غرفة وجناحًا. المرحلة الأولى قيد التشغيل، والافتتاح الرسمي في ديسمبر ٢٠٢٦.',
-      'The group designed and built the phase one hotel and leisure building, with a 14-room boutique hotel. Phase one is in operation; the official opening is in December 2026.'))
+rep('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه: ٧٬٠٠٠ م² من بدروم وثلاثة أدوار، وفندق بوتيك من ١٤ غرفة. اكتمل التنفيذ والتشطيبات، ومبنى الفندق والترفيه يعمل الآن والافتتاح الرسمي في ديسمبر ٢٠٢٦.',
+    t('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه، وفيه فندق بوتيك من ١٤ غرفة وجناحًا. الفندق والترفيه يعمل الآن، والافتتاح الرسمي في ديسمبر ٢٠٢٦.',
+      'The group designed and built the hotel and leisure building, with a 14-room boutique hotel. The hotel and leisure building is operating now; the official opening is in December 2026.'))
 cut('<li><strong>إدارة وتشغيل متخصصة</strong>', 'li')
 rep('مدخل قنا الجديدة، الحي الأول. فندق ومطاعم', 'مدخل قنا الجديدة، الحي الأول. فندق ومطاعم')
 rep('<dt>٢٠٬٠٠٠ م²</dt><dd>مساحة الأرض</dd>', '<dt>١٧٬٧٨٥ م²</dt><dd>' + t('مساحة الأرض حسب العقود', 'Site area, per the contracts') + '</dd>')
@@ -288,8 +288,8 @@ mix = ''.join(f'<article><b>{num(counts[k], 0)} {"وحدة" if counts[k] > 10 or
               for k, title, _, body in groups)
 s = re.sub(r'<div class="story-mix">.*?</div><p class="story-note">',
            '<div class="story-mix">' + mix + '</div><p class="story-total">'
-           + t('المجموع: ١٤٤ وحدة تجارية على أربعة أدوار، إلى جانب فندق بلازا (١٤ غرفة وجناحًا) وأنشطة المرحلة الأولى.',
-               'Total: 144 retail units on four levels, plus the Plaza Hotel (14 rooms) and the phase one leisure venues.')
+           + t('المجموع: ١٤٤ وحدة تجارية على أربعة أدوار، إلى جانب فندق بلازا (١٤ غرفة وجناحًا) والأنشطة العاملة حاليًا.',
+               'Total: 144 retail units on four levels, plus the Plaza Hotel (14 rooms) and the leisure venues operating now.')
            + '</p><p class="story-note">', s, count=1, flags=re.S)
 for k, v in counts.items():
     EN[num(v, 0) + ' وحدة'] = f'{v} units'; EN[num(v, 0) + ' وحدات'] = f'{v} units'
@@ -297,15 +297,15 @@ for k, v in counts.items():
 # phase (1.4, 4.4, 4.6, 5.5)
 rep('<li><a href="lite.html#atlas" data-route="atlas">', '<li><a href="lite.html?floor=g" data-route="plan/g">')
 rep('من غرف فندق بلازا إلى مطعم الجزيرة ونوادي الصحة واللياقة. قيد التشغيل، والافتتاح الرسمي في ديسمبر ٢٠٢٦.',
-    t('فندق بلازا ومطعم الجزيرة والجيم والنادي الصحي وألعاب الأطفال. المرحلة الأولى قيد التشغيل، والافتتاح الرسمي في ديسمبر ٢٠٢٦.',
-      'The Plaza Hotel, the island restaurant, gym, spa and kids’ play. Phase one is in operation; the official opening is in December 2026.'))
+    t('فندق بلازا ومطعم الجزيرة والجيم والنادي الصحي وألعاب الأطفال. الفندق والترفيه يعمل الآن، والافتتاح الرسمي في ديسمبر ٢٠٢٦.',
+      'The Plaza Hotel, the island restaurant, gym, spa and kids’ play. The hotel and leisure building is operating now; the official opening is in December 2026.'))
 
 # market (1.8, 1.9, 5.10)
 rep('في ٢٠٢٠/٢٠٢١ بحسب وزارة التخطيط.', t('في ٢٠٢٠/٢٠٢١، بحسب خطة المواطن الاستثمارية لمحافظة قنا ٢٠٢٣/٢٠٢٤ (وزارة التخطيط).',
                                              'in 2020/2021, per the Citizen’s Investment Plan for Qena Governorate 2023/2024 (Ministry of Planning).'))
-rep('التقدير لزيارات المقيمين بعد افتتاح المول التجاري واستقرار تشغيله مع المرحلة الأولى. قد يزور الشخص المشروع أكثر من مرة. حركة المسافرين والسياح والزيارات من محافظات أخرى خارج الحساب.',
-    t('نطاق التقدير: زيارات سكان قنا الجديدة وقسم ومركز قنا فقط، بعد افتتاح المحلات التجارية واستقرار تشغيلها مع أنشطة المرحلة الأولى، وقبل تشغيل هايبر ماركت الحبيب (المرحلة الثالثة). لا يشمل المسافرين والسياح والزوار من المحافظات الأخرى. تقدير المول كاملًا مع الهايبر موضّح أدناه.',
-      'Scope: visits by residents of New Qena and Qena district and markaz only, once the shops open and settle alongside the phase one venues, before Al Habeeb Hypermarket (phase three) opens. Travellers, tourists and visitors from other governorates are excluded. The estimate for the full mall with the hypermarket follows.'))
+rep('التقدير لزيارات المقيمين بعد افتتاح المول التجاري واستقرار تشغيله مع الأنشطة العاملة حاليًا. قد يزور الشخص المشروع أكثر من مرة. حركة المسافرين والسياح والزيارات من محافظات أخرى خارج الحساب.',
+    t('نطاق التقدير: زيارات سكان قنا الجديدة وقسم ومركز قنا فقط، بعد افتتاح المحلات التجارية واستقرار تشغيلها مع الأنشطة العاملة حاليًا، وقبل تشغيل هايبر ماركت الحبيب (المرحلة الأولى). لا يشمل المسافرين والسياح والزوار من المحافظات الأخرى. تقدير المول كاملًا مع الهايبر موضّح أدناه.',
+      'Scope: visits by residents of New Qena and Qena district and markaz only, once the shops open and settle alongside the venues operating now, before Al Habeeb Hypermarket (phase 1) opens. Travellers, tourists and visitors from other governorates are excluded. The estimate for the full mall with the hypermarket follows.'))
 s = re.sub(r'<a rel="noopener" href="https://drive\.google\.com/file/d/[^"]+">العرض التعريفي للمطوّر · PowerPoint</a>', '', s)
 
 # hyper (1.5)
@@ -322,7 +322,7 @@ contact = ('<section class="section contact" id="contact"><div class="wrap"><spa
            f'<a class="action hp-wa" href="{WA}" rel="noopener" target="_blank">' + t('واتساب', 'WhatsApp') + ' <bdi>0122 777 7104</bdi></a>'
            '<a class="secondary" href="tel:+201227777104">' + t('اتصال', 'Call') + ' <bdi>0122 777 7104</bdi></a>'
            '<a class="secondary" href="mailto:info@happinessplaza.com"><bdi>info@happinessplaza.com</bdi></a>'
-           '</div><p class="hp-pack-row"><a class="action hp-pack" href="Happiness_Plaza_Leasing_Pack.pdf" download>' + t('حمّل ملف التأجير PDF', 'Download the Leasing Pack PDF') + '</a> <a class="secondary hp-book" href="Happiness_Plaza_Book.pdf" download>' + t('الدليل الكامل بالمراحل PDF', 'Complete book by phase PDF') + '</a></p></div></section>')
+           '</div><p class="hp-pack-row"><a class="action hp-pack" href="Happiness_Plaza_Leasing_Pack.pdf" download>' + t('حمّل دليل التأجير PDF', 'Download the leasing guide PDF') + '</a> <a class="secondary hp-book" href="Happiness_Plaza_Book.pdf" download>' + t('دليل التأجير للطباعة PDF', 'Leasing guide for print PDF') + '</a></p></div></section>')
 s = s[:a] + contact + s[b:]
 rep('<section class="section" id="deals">', '<section class="section" id="deals">', need=False)
 i = s.index('id="deals"'); b = s.index('</section>', i)
@@ -381,7 +381,7 @@ rep('جراج على مستويين بمساحة ٧٬٢٨٩ م²، منها ٣٬
       'A two-level garage for 200 cars, 7,289 m² (3,644 m² on each level). The programme includes a prayer room, toilets for men, women and people with disabilities, and an ATM.'))
 specs = ('<ul class="hp-specs">' + ''.join(f'<li><b>{a}</b><span>{b}</span></li>' for a, b in [
     (t('٥٫٦ · ٤٫٦ · ٣٫٦ م', '5.6 · 4.6 · 3.6 m'), t('الارتفاع الداخلي: البدروم ٥٫٦ م، والأرضي والأول ٤٫٦ م، والثاني ٣٫٦ م', 'Clear height: basement 5.6 m, ground and first floors 4.6 m, second floor 3.6 m')),
-    (t('٣٫٢٠ م · ٢٫٨٠ م', '3.20 m · 2.80 m'), t('الواجهة الزجاجية: ٣٫٢٠ م لمحلات المرحلة الثانية على البلازا، و٢٫٨٠ م لباقي المحلات', 'Glass shopfront: 3.20 m for the phase-two shops on the plaza, 2.80 m for the other shops')),
+    (t('٣٫٢٠ م · ٢٫٨٠ م', '3.20 m · 2.80 m'), t('الواجهة الزجاجية: ٣٫٢٠ م لمحلات المرحلة الأولى على البلازا، و٢٫٨٠ م لباقي المحلات', 'Glass shopfront: 3.20 m for the phase-two shops on the plaza, 2.80 m for the other shops')),
     (t('كل الوحدات', 'All units'), t('الكهرباء جاهزة', 'Power in place')),
     (t('المطاعم', 'Food & beverage'), t('مياه وصرف وغاز ودكت شفاط للهود لوحدات المطاعم والكافيهات والفود كورت', 'Water, drainage, gas and a hood exhaust duct for restaurant, café and food-court units'))]) + '</ul>')
 s = s.replace('<ul class="hp-units-sum">', specs + '<ul class="hp-units-sum">', 1)
@@ -400,7 +400,7 @@ rep(' تقدير المول كاملًا مع الهايبر موضّح أدنا
     '</tbody></table><p class="p4source">' + t('تقدير استرشادي من فريق المشروع بافتراضات متحفظة، لا يشمل المسافرين والسياح. يُحدَّث بأرقام العدّادات الفعلية بعد التشغيل.',
                                                   'Indicative estimate by the project team on conservative assumptions, excluding travellers and tourists. To be updated with actual footfall counts after opening.') + '</p></div>'))
 
-# ---- operating phases (Nov 2026): phase one runs, phase two June 2027, rest Dec 2027; no market study, no operator for the hypermarket ----
+# ---- operating phases (Nov 2026): the current operation runs, phase 1 June 2027, rest Dec 2027; no market study, no operator for the hypermarket ----
 # market section becomes the phases section (same id, so tile and launcher keep working)
 i = s.index('id="market"'); a = s.rfind('<section', 0, i); b = s.index('</section>', i) + len('</section>')
 p2 = [byid[k] for k in PHASE2]
@@ -410,13 +410,13 @@ p2_rows = ''.join(f'<tr><td><a href="lite.html?unit={u["id"]}" data-route="unit/
 phases = ('<section class="section hp-phases" id="market"><div class="wrap"><span class="over">OPENING PHASES</span>'
           '<h2>' + t('مراحل تشغيل هابينس بلازا', 'Happiness Plaza opening phases') + '</h2>'
           '<ol class="hp-phase-cards">'
-          '<li class="on"><span>' + t('المرحلة الأولى', 'Phase one') + '</span><b>' + t('تعمل بالفعل', 'Already open') + '</b><p>'
+          '<li class="on"><span>' + t('يعمل الآن', 'Operating now') + '</span><b>' + t('تعمل بالفعل', 'Already open') + '</b><p>'
           + t('فندق بلازا ومطعم بوخارست بلاك والجيم والنادي الصحي وألعاب الأطفال حول البحيرة.', 'Plaza Hotel, Bokharest Black restaurant, the gym, the wellness club and the kids’ play area around the lake.') + '</p></li>'
-          '<li><span>' + t('المرحلة الثانية', 'Phase two') + '</span><b>' + t('تشغيل يونيو ٢٠٢٧', 'Opening June 2027') + '</b><p>'
+          '<li><span>' + t('المرحلة الأولى', 'Phase 1') + '</span><b>' + t('تشغيل يونيو ٢٠٢٧', 'Opening June 2027') + '</b><p>'
           + t('مطاعم البلازا وواجهة الأزياء والمحلات المطلة على البلازا في الدور الأرضي، والوحدة F16-20 في الدور الأول.', 'The plaza restaurants, the fashion frontage and the shops facing the plaza on the ground floor, plus unit F16-20 on the first floor.') + '</p></li>'
-          '<li><span>' + t('المرحلة الثالثة', 'Phase three') + '</span><b>' + t('تشغيل ديسمبر ٢٠٢٧', 'Opening December 2027') + '</b><p>'
+          '<li><span>' + t('المرحلة الثانية', 'Phase 2') + '</span><b>' + t('تشغيل ديسمبر ٢٠٢٧', 'Opening December 2027') + '</b><p>'
           + t('باقي المحلات التجارية بالكامل في كل الأدوار، ومعها الهايبر ماركت في البدروم.', 'All remaining shops on every level, together with the basement hypermarket.') + '</p></li></ol>'
-          '<h3>' + t('وحدات المرحلة الثانية المتاحة للإيجار', 'Phase two units available for lease') + '</h3>'
+          '<h3>' + t('وحدات المرحلة الأولى المتاحة للإيجار', 'Phase 1 units available for lease') + '</h3>'
           '<div class="hp-units-scroll"><table class="hp-units-table"><thead><tr><th>' + t('الوحدة', 'Unit') + '</th><th>' + t('الدور', 'Level') + '</th><th>'
           + t('النشاط', 'Use') + '</th><th>' + t('مساحة الوحدة م²', 'Unit area m²') + '</th></tr></thead><tbody>' + p2_rows + '</tbody></table></div>'
           ''
@@ -424,7 +424,7 @@ phases = ('<section class="section hp-phases" id="market"><div class="wrap"><spa
 s = s[:a] + phases + s[b:]
 
 # tile, menus and links that pointed at the market study
-rep('<strong>دراسة سوق قنا</strong><small>السكان والزيارات</small>', '<strong>' + t('مراحل التشغيل', 'Opening phases') + '</strong><small>' + t('المرحلة الثانية يونيو ٢٠٢٧', 'Phase two June 2027') + '</small>')
+rep('<strong>دراسة سوق قنا</strong><small>السكان والزيارات</small>', '<strong>' + t('مراحل التشغيل', 'Opening phases') + '</strong><small>' + t('المرحلة الأولى يونيو ٢٠٢٧', 'Phase 1 June 2027') + '</small>')
 rep('<a href="lite.html#market" data-route="market">سوق قنا</a>', '<a href="lite.html#market" data-route="market">' + t('مراحل التشغيل', 'Opening phases') + '</a>')
 rep('<strong>٣ · السوق والمخططات</strong><a href="lite.html#market" data-route="market">دراسة سوق قنا</a>', '<strong>' + t('٣ · المراحل والمخططات', '3 · Phases and plans') + '</strong><a href="lite.html#market" data-route="market">' + t('مراحل التشغيل', 'Opening phases') + '</a>')
 rep(' <a href="lite.html#market" data-route="market">دراسة سوق قنا كاملة</a>', '')
@@ -432,21 +432,21 @@ rep(' <a href="lite.html#market" data-route="market">دراسة سوق قنا ك
 # phases roadmap
 i = s.index('id="stages"'); a = s.rfind('<section', 0, i); b = s.index('</section>', i) + len('</section>')
 s = s[:a] + ('<section class="phase-roadmap" id="stages"><div class="wrap"><h2>' + t('مراحل التشغيل', 'Opening phases') + '</h2><ol>'
-             '<li><a href="lite.html#phase" data-route="phase"><span>' + t('المرحلة الأولى', 'Phase one') + '</span><strong>' + t('الفندق والأنشطة الترفيهية', 'Hotel and leisure') + '</strong><small>' + t('تعمل بالفعل', 'Already open') + '</small></a></li>'
-             '<li><a href="lite.html#market" data-route="market"><span>' + t('المرحلة الثانية', 'Phase two') + '</span><strong>' + t('مطاعم البلازا وواجهة الأزياء', 'Plaza restaurants and fashion frontage') + '</strong><small>' + t('تشغيل يونيو ٢٠٢٧', 'Opening June 2027') + '</small></a></li>'
-             '<li><a href="lite.html?floor=g" data-route="plan/g"><span>' + t('المرحلة الثالثة', 'Phase three') + '</span><strong>' + t('باقي المحلات التجارية والهايبر ماركت', 'All remaining shops and the hypermarket') + '</strong><small>' + t('تشغيل ديسمبر ٢٠٢٧', 'Opening December 2027') + '</small></a></li>'
+             '<li><a href="lite.html#phase" data-route="phase"><span>' + t('يعمل الآن', 'Operating now') + '</span><strong>' + t('الفندق والأنشطة الترفيهية', 'Hotel and leisure') + '</strong><small>' + t('تعمل بالفعل', 'Already open') + '</small></a></li>'
+             '<li><a href="lite.html#market" data-route="market"><span>' + t('المرحلة الأولى', 'Phase 1') + '</span><strong>' + t('البلازا والفود كورت والهايبر ماركت', 'The plaza, food court and hypermarket') + '</strong><small>' + t('تشغيل يونيو ٢٠٢٧', 'Opening June 2027') + '</small></a></li>'
+             '<li><a href="lite.html?floor=g" data-route="plan/g"><span>' + t('المرحلة الثانية', 'Phase 2') + '</span><strong>' + t('الوحدات الداخلية والدور الثاني', 'Interior units and the second floor') + '</strong><small>' + t('تشغيل ديسمبر ٢٠٢٧', 'Opening December 2027') + '</small></a></li>'
              '</ol></div></section>') + s[b:]
 
-# phase one is running; no December 2026 date
-rep('المرحلة الأولى قيد التشغيل، والافتتاح الرسمي في ديسمبر ٢٠٢٦.', t('المرحلة الأولى تعمل بالفعل.', 'Phase one is already open.'), count=0)
-rep('<strong>المرحلة الأولى</strong><small>قيد التشغيل</small>', '<strong>' + t('المرحلة الأولى', 'Phase one') + '</strong><small>' + t('تعمل بالفعل', 'Already open') + '</small>')
-rep('<h2>المرحلة الثانية · المحلات التجارية</h2>', '<h2>' + t('المحلات التجارية · المرحلتان الثانية والثالثة', 'Retail units · phases two and three') + '</h2>')
+# the current operation is running; no December 2026 date
+rep('الفندق والترفيه يعمل الآن، والافتتاح الرسمي في ديسمبر ٢٠٢٦.', t('الفندق والترفيه يعمل الآن.', 'The hotel and leisure building is operating now.'), count=0)
+rep('<strong>يعمل الآن</strong><small>قيد التشغيل</small>', '<strong>' + t('يعمل الآن', 'Operating now') + '</strong><small>' + t('تعمل بالفعل', 'Already open') + '</small>')
+rep('<h2>المرحلة الأولى · المحلات التجارية</h2>', '<h2>' + t('المحلات التجارية · المرحلتان الثانية والثالثة', 'Retail units · phases two and three') + '</h2>')
 
 # hypermarket without an operator
-rep('<h2>المرحلة الثالثة · هايبر ماركت الحبيب</h2>', '<h2>' + t('المرحلة الثالثة · الهايبر ماركت', 'Phase three · the hypermarket') + '</h2>')
+rep('<h2>المرحلة الأولى · الهايبر ماركت</h2>', '<h2>' + t('المرحلة الأولى · الهايبر ماركت', 'Phase 1 · the hypermarket') + '</h2>')
 s = re.sub(r'<span class="over">ALHABEEB HYPERMARKET', '<span class="over">HYPERMARKET', s, count=1)
-rep(' مساحة الوحدة B01 في البدروم، ويشغّلها الحبيب ماركت.', t(' مساحة الوحدة B01 في البدروم، والتشغيل في ديسمبر ٢٠٢٧ مع باقي المحلات.', ' unit area for unit B01 in the basement, opening in December 2027 with the remaining shops.'))
-rep('<span>يشغّله الحبيب ماركت ويجلب زيارات يومية للمول.</span>', '<span>' + t('ضمن المرحلة الثالثة، والتشغيل في ديسمبر ٢٠٢٧.', 'Part of phase three, opening in December 2027.') + '</span>')
+rep(' مساحة الوحدة B01 في البدروم، ويشغّلها الحبيب ماركت.', t(' مساحة الوحدة B01 في البدروم، مؤجر حاليًا ويفتتح في يونيو ٢٠٢٧.', ' unit area for unit B01 in the basement, already leased and opening in June 2027.'))
+rep('<span>يشغّله الحبيب ماركت ويجلب زيارات يومية للمول.</span>', '<span>' + t('ضمن المرحلة الثانية، والتشغيل في ديسمبر ٢٠٢٧.', 'Part of phase 2, opening in December 2027.') + '</span>')
 rep('<h4>أمام هايبر ماركت الحبيب</h4>', '<h4>' + t('أمام الهايبر ماركت', 'In front of the hypermarket') + '</h4>')
 rep('alt="تصميم توزيع أقسام هايبر ماركت الحبيب والكاشيرات"', 'alt="' + t('تصميم توزيع أقسام الهايبر ماركت والكاشيرات', 'Hypermarket department and checkout layout') + '"')
 rep('<span role="listitem">هايبر ماركت الحبيب ٥٬٥٦٢ م²</span>', '<span role="listitem">' + t('هايبر ماركت ٥٬٥٦٢ م²', 'Hypermarket 5,562 m²') + '</span>')
@@ -455,7 +455,7 @@ rep(' وفي هابينس بلازا يشغّل الحبيب هايبر مارك
 s = re.sub(r'<li><strong>الهايبر ماركت مُشغَّل من المالك</strong><p>[^<]*</p></li>', '', s, count=1)
 s = re.sub(r'<article><img loading="lazy" src="assets/developer/market-sign\.webp"[^>]*>.*?</article>', '', s, count=1, flags=re.S)
 s = re.sub(r'<div><img loading="lazy" src="assets/developer/market-fresh\.webp"[^>]*><span>[^<]*</span></div>', '', s, count=1)
-rep('<figcaption>تصميم الحبيب ماركت داخل المول، والمرحلة الأولى كما نُفّذت.</figcaption>', '<figcaption>' + t('المرحلة الأولى كما صمّمتها المجموعة ونفّذتها.', 'Phase one as designed and built by the group.') + '</figcaption>')
+rep('<figcaption>تصميم الحبيب ماركت داخل المول، ومبنى الفندق والترفيه كما نُفّذ.</figcaption>', '<figcaption>' + t('مبنى الفندق والترفيه كما صمّمته المجموعة ونفّذتها.', 'The hotel and leisure building as designed and built by the group.') + '</figcaption>')
 s = re.sub(r'<div><img loading="lazy" src="assets/developer/market-sign\.webp"[^>]*><span>[^<]*</span></div>', '', s, count=1)
 rep('بدأ في ٢٠٢١ بمشروع هابينس بلازا عند مدخل قنا الجديدة: أرض ١٧٬٧٨٥ م²، وبلازا مشتركة ٤٬٠٠٠ م²، وثلاث مراحل هي الفندق والترفيه ثم المحلات ثم الهايبر ماركت.',
     t('بدأ في ٢٠٢١ بمشروع هابينس بلازا عند مدخل قنا الجديدة: أرض ١٧٬٧٨٥ م²، وبلازا داخلية ١٬٨٥٧ م²، وثلاث مراحل: الفندق والترفيه، ثم مطاعم البلازا وواجهة الأزياء، ثم باقي المحلات والهايبر ماركت.',
@@ -463,19 +463,19 @@ rep('بدأ في ٢٠٢١ بمشروع هابينس بلازا عند مدخل �
 rep('تأسست سلسلة الحبيب ماركت عام ٢٠٠٨، ولها ٤ فروع في محافظتي قنا والبحر الأحمر، منها الفرع الرئيسي في قنا وفرع الغردقة، وتطبيق للطلب أونلاين.</p>',
     t('تأسست سلسلة الحبيب ماركت عام ٢٠٠٨، ولها ٤ فروع في محافظتي قنا والبحر الأحمر، منها الفرع الرئيسي في قنا وفرع الغردقة، وتطبيق للطلب أونلاين.',
       'Alhabeeb Market was founded in 2008 and has 4 branches in Qena and Red Sea governorates, including its main Qena branch and a Hurghada branch, plus an app for online orders.') + '</p>')
-rep('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه في المرحلة الأولى، وفيه فندق بوتيك من ١٤ غرفة وجناحًا. المرحلة الأولى تعمل بالفعل.',
-    t('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه في المرحلة الأولى، وفيه فندق بوتيك من ١٤ غرفة وجناحًا. المرحلة الأولى تعمل بالفعل.',
-      'The group designed and built the phase one hotel and leisure building, with a 14-room boutique hotel. Phase one is already open.'))
-rep('فندق بلازا ومطعم الجزيرة والجيم والنادي الصحي وألعاب الأطفال. المرحلة الأولى تعمل بالفعل.',
-    t('فندق بلازا ومطعم الجزيرة والجيم والنادي الصحي وألعاب الأطفال. المرحلة الأولى تعمل بالفعل.',
-      'Plaza Hotel, the island restaurant, the gym, the wellness club and the kids’ play area. Phase one is already open.'))
-rep('<strong>٢ · المرحلة الأولى قيد التشغيل</strong><a href="lite.html#stages" data-route="stages">مراحل التنفيذ</a>',
-    '<strong>' + t('٢ · المرحلة الأولى تعمل بالفعل', '2 · Phase one is open') + '</strong><a href="lite.html#stages" data-route="stages">' + t('مراحل التشغيل', 'Opening phases') + '</a>')
+rep('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه، وفيه فندق بوتيك من ١٤ غرفة وجناحًا. الفندق والترفيه يعمل الآن.',
+    t('صمّمت المجموعة ونفّذت مبنى الفندق والترفيه، وفيه فندق بوتيك من ١٤ غرفة وجناحًا. الفندق والترفيه يعمل الآن.',
+      'The group designed and built the hotel and leisure building, with a 14-room boutique hotel. The hotel and leisure building is operating now.'))
+rep('فندق بلازا ومطعم الجزيرة والجيم والنادي الصحي وألعاب الأطفال. الفندق والترفيه يعمل الآن.',
+    t('فندق بلازا ومطعم الجزيرة والجيم والنادي الصحي وألعاب الأطفال. الفندق والترفيه يعمل الآن.',
+      'Plaza Hotel, the island restaurant, the gym, the wellness club and the kids’ play area. The hotel and leisure building is operating now.'))
+rep('<strong>٢ · الفندق والترفيه يعمل الآن</strong><a href="lite.html#stages" data-route="stages">مراحل التنفيذ</a>',
+    '<strong>' + t('٢ · الفندق والترفيه يعمل الآن', '2 · Hotel & leisure operating now') + '</strong><a href="lite.html#stages" data-route="stages">' + t('مراحل التشغيل', 'Opening phases') + '</a>')
 s = s.replace('١٤٤ وحدة تجارية للإيجار', '٦١ وحدة متاحة للإيجار').replace('144 retail units for lease', '61 units for lease')
 for _bad in ['هايبر ماركت الحبيب', 'يشغّلها الحبيب', 'يشغّله الحبيب', 'الحبيب ستور', 'ديسمبر ٢٠٢٦', 'دراسة سوق', 'زيارة في اليوم', 'hp-est']:
     assert _bad not in s, _bad
 
-# ---- interactive phase sections (phase two June 2027, phase three December 2027) ----
+# ---- interactive phase sections (phase 1 June 2027, phase 2 December 2027) ----
 import importlib.util as _iu2
 _sp2 = _iu2.spec_from_file_location('phase_sections', __file__.rsplit('/', 1)[0] + '/phase_sections.py'); _ps = _iu2.module_from_spec(_sp2); _sp2.loader.exec_module(_ps)
 _PRE = 'lite.html'
@@ -483,23 +483,23 @@ _s2, _s3 = _ps.build(B, units, OFFER, PHASE2, BACK, t, num, FLOOR, pre=_PRE)
 i = s.index('id="market"'); b = s.index('</section>', i) + len('</section>')
 s = s[:b] + _s2 + _s3 + s[b:]
 _n2 = sum(1 for k in PHASE2 if k in set(OFFER)); _n3 = len(OFFER) - _n2
-_tiles = ('<a class="hp-tile" href="lite.html#phase2" data-route="phase2"><strong>' + t('المرحلة الثانية', 'Phase two') + '</strong><small>'
+_tiles = ('<a class="hp-tile" href="lite.html#phase2" data-route="phase2"><strong>' + t('المرحلة الأولى', 'Phase 1') + '</strong><small>'
           + t('تشغيل يونيو ٢٠٢٧', 'Opening June 2027') + ' · ' + num(_n2, 0) + ' ' + t('وحدة', 'units') + '</small></a>'
-          '<a class="hp-tile" href="lite.html#phase3" data-route="phase3"><strong>' + t('المرحلة الثالثة', 'Phase three') + '</strong><small>'
+          '<a class="hp-tile" href="lite.html#phase3" data-route="phase3"><strong>' + t('المرحلة الثانية', 'Phase 2') + '</strong><small>'
           + t('تشغيل ديسمبر ٢٠٢٧', 'Opening December 2027') + ' · ' + num(_n3, 0) + ' ' + t('وحدة', 'units') + '</small></a>')
 s, _k = re.subn(r'<a class="hp-tile" href="[^"]*#market" data-route="market"><strong>مراحل التشغيل</strong><small>[^<]*</small></a>', _tiles, s, count=1)
 assert _k == 1, 'phase tile'
-s = s.replace('href="lite.html#market" data-route="market"><span>المرحلة الثانية', 'href="lite.html#phase2" data-route="phase2"><span>المرحلة الثانية')
-s = s.replace('data-route="plan/g"><span>المرحلة الثالثة', 'data-route="phase3"><span>المرحلة الثالثة').replace('href="lite.html?floor=g" data-route="phase3"', 'href="lite.html#phase3" data-route="phase3"')
+s = s.replace('href="lite.html#market" data-route="market"><span>المرحلة الأولى', 'href="lite.html#phase2" data-route="phase2"><span>المرحلة الأولى')
+s = s.replace('data-route="plan/g"><span>المرحلة الثانية', 'data-route="phase3"><span>المرحلة الثانية').replace('href="lite.html?floor=g" data-route="phase3"', 'href="lite.html#phase3" data-route="phase3"')
 _P2TXT = t('وحدات الأرضي المطلة على البلازا: المطاعم بتراساتها الخارجية، وواجهة الأزياء، والشوروم والبنوك، ومعها في الدور الأول الفود كورت والبنك والشوروم الدوبلكس.',
            'The ground-floor units facing the plaza: restaurants with outdoor terraces, the fashion frontage, showrooms and banks, plus the first-floor food court and the duplex bank and showroom.')
 s = s.replace('مطاعم البلازا وواجهة الأزياء والمحلات المطلة على البلازا في الدور الأرضي، والوحدة F16-20 في الدور الأول.', _P2TXT)
 s = s.replace('<strong>مطاعم البلازا وواجهة الأزياء</strong>', '<strong>' + t('وحدات البلازا والفود كورت', 'Plaza units and the food court') + '</strong>')
-s, _k = re.subn(r'<h3>وحدات المرحلة الثانية المتاحة للإيجار</h3>.*?</table></div>',
-                '<p class="hp-pbtns"><a class="action" href="lite.html#phase2" data-route="phase2">' + t('استكشف المرحلة الثانية', 'Explore phase two') + '</a>'
-                '<a class="secondary" href="lite.html#phase3" data-route="phase3">' + t('استكشف المرحلة الثالثة', 'Explore phase three') + '</a></p>', s, count=1, flags=re.S)
+s, _k = re.subn(r'<h3>وحدات المرحلة الأولى المتاحة للإيجار</h3>.*?</table></div>',
+                '<p class="hp-pbtns"><a class="action" href="lite.html#phase2" data-route="phase2">' + t('استكشف المرحلة الأولى', 'Explore phase 1') + '</a>'
+                '<a class="secondary" href="lite.html#phase3" data-route="phase3">' + t('استكشف المرحلة الثانية', 'Explore phase 2') + '</a></p>', s, count=1, flags=re.S)
 assert _k == 1, 'overview table'
-s = s.replace('<script src="launcher.js?v=15f"></script>', '<script src="launcher.js?v=15g"></script><script src="phases.js?v=1"></script>')
+s = s.replace('<script src="launcher.js?v=15h"></script>', '<script src="launcher.js?v=15h"></script><script src="phases.js?v=1"></script>')
 
 # ---- app: install button, screen mode, own manifest ----
 s = s.replace('<script src="phases.js?v=1"></script>', '<script src="phases.js?v=1"></script><script src="app.js?v=2"></script>', 1)
