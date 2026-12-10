@@ -3,7 +3,7 @@
    Pages and code: network first, cached copy when offline.
    Images and fonts: cache first, filled as the visitor browses.
    Videos and PDFs are never cached (large files, range requests). */
-const VERSION = 'hp-v16-2';
+const VERSION = 'hp-v16-3';
 const SHELL = [
   './',
   'index.html',
@@ -22,17 +22,17 @@ const SHELL = [
   'unit-viewer.js?v=15c',
   'document-links.js?v=15',
   'document-data.js?v=15c',
-  'site-full.js?v=8',
-  'i18n-en-full.js?v=8',
+  'site-full.js?v=9',
+  'i18n-en-full.js?v=9',
   'launcher.js?v=15h',
   'phases.js?v=1',
   'lite.js?v=15c',
   'documents.js?v=15f',
   'hospitality.js?v=15b',
   'lite.html',
-  'i18n-en-lite.js?v=15',
+  'i18n-en-lite.js?v=16',
   'unit-viewer-lite.js?v=3',
-  'site-lite.js?v=13',
+  'site-lite.js?v=14',
   'lite.js?v=4',
   'manifest.webmanifest',
   'manifest-lite.webmanifest',
