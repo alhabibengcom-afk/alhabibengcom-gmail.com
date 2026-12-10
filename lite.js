@@ -32,7 +32,7 @@
     if (films && !document.querySelector('#phase .hp-lite-acts')) {
       var h = document.createElement('h3');
       h.className = 'hp-lite-acts';
-      h.textContent = tr('الأنشطة التي تفتح مع المرحلة الأولى');
+      h.textContent = tr('الأنشطة العاملة حاليًا');
       films.parentNode.insertBefore(h, films);
     }
   }
