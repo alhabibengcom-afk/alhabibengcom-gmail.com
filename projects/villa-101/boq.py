@@ -108,19 +108,19 @@ for f in D["floors"]:
     area = area_body + area_cant - (void_area() if f["code"] == "01" else 0)
     v = area * T
     s_total_conc += v
-    kg = 0.0
+    mesh_as = 5 * math.pi * 100 / 4                    # 5Ø10/m
+    kg = 4 * mesh_as * area * STEEL                     # شبكتين × اتجاهين
     for fr in f["frames"]:
         along = GX if fr["direction"] == "x" else GY
         for s in fr["sections"]:
             L = along[s["span"] + 1] - along[s["span"]]
-            ln = L if s["face"] == "bottom" else 0.33 * L
+            ln = 0.70 * L if s["face"] == "bottom" else 0.33 * L
             for strip, w in (("cs", s["cs_width"]), ("ms", s["ms_width"])):
                 if s.get(strip):
-                    kg += s[strip]["provided_mm2_m"] * w * ln * STEEL
-    cant = mm2(D["cantilever"]["top"]) * W * 0.8 * (D["cant_front"] * 2.5) * STEEL
-    kg += cant + 0.0
+                    kg += max(s[strip]["As_mm2_m"] - mesh_as, 0) * w * ln * STEEL
+    kg += max(mm2(D["cantilever"]["top"]) - mesh_as, 0) * W * 0.8 * (D["cant_front"] * 2.5) * STEEL
     conc.append((f"بلاطة فلات سلاب {D['slab_t']} مم — {f['title']}", "م³", round(v, 2), f"مساحة ≈ {area:.0f} م²"))
-    steel.append((f"بلاطة — {f['title']}", round(kg * LAP), "سفلي + علوي فوق الأعمدة + كابولي"))
+    steel.append((f"بلاطة — {f['title']}", round(kg * LAP), "شبكة 5Ø10/م علوي وسفلي كاملة + إضافي"))
 conc.append(("سقف غرفة الماكينة 15 سم (+17.50)", "م³", round((cx1 - cx0) * (cy1 - cy0) * 0.15, 2), ""))
 steel.append(("سقف غرفة الماكينة", round((cx1 - cx0) * (cy1 - cy0) * 0.15 * 90), "تقديري 90 كجم/م³"))
 
@@ -187,8 +187,7 @@ sheet(ws3, ["البند", "القيمة", "ملاحظات"], [
     ("مسطح المباني (م²)", round(5 * (area_body + area_cant), 0), "5 أسقف"),
     ("معدل الخرسانة (م³/م² مباني)", round(total_c / (5 * (area_body + area_cant)), 3), ""),
     ("ملاحظة", "حصر تقديري من مرحلة التصميم", "الحصر النهائي من لوحات التنفيذ وجداول تشكيل الحديد (BBS)"),
-    ("حديد البلاطات", "حسب التصميم بالظبط", "شبكة سفلية كاملة + علوي فوق الأعمدة 0.33 L. لو المكتب بيضيف شبكة علوية كاملة "
-     "(مثلاً 5Ø10/م في الاتجاهين) زوّد حوالي 4.5 طن لكل الأسقف"),
+    ("حديد البلاطات", "شبكة كاملة علوي وسفلي", "5Ø10/م في الاتجاهين علوي وسفلي + حديد إضافي حسب التصميم"),
 ], [40, 22, 55])
 wb.move_sheet("ملخص", offset=-2)
 wb.save(OUT / "VIL-ST-BOQ.xlsx")

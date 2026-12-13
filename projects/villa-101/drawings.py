@@ -204,6 +204,23 @@ GEN_NOTES = [
 ]
 
 
+MESH_DIA, MESH_N = 10, 5                       # الشبكة الأساسية: 5Ø10/م علوي وسفلي في الاتجاهين
+MESH_AS = MESH_N * math.pi * MESH_DIA ** 2 / 4   # 392.7 mm²/m
+MESH_TXT = f"{MESH_N}Ø{MESH_DIA}/m"
+
+
+def add_bars(req):
+    """الحديد الإضافي فوق الشبكة (بين أسياخها) لتغطية المساحة المطلوبة، أو None."""
+    extra = req - MESH_AS
+    if extra <= 1:
+        return None
+    for n in (5, 10):
+        for d in (10, 12, 14, 16, 18):
+            if n * math.pi * d * d / 4 >= extra:
+                return f"+{n}Ø{d}/m"
+    return "+10Ø20/m"
+
+
 def floor_data(code):
     return next(f for f in D["floors"] if f["code"] == code)
 
@@ -212,7 +229,6 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
     f = floor_data(code)
     title = f"تسليح {'سفلي' if face == 'bottom' else 'علوي'} — {f['title']} ({f['level']:+.2f})"
     s = Sheet(no, title, level_txt)
-    s.underlay(arch_code)
     s.grid()
     s.slab_edge()
     s.core()
@@ -243,6 +259,8 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
                 s.rect(GX[1], y - 150, GX[2], y + 150, "ST-BEAM", dashed=True)
                 s.text((GX[1] + GX[2]) / 2, y + (H(3.5) if nm == "B4" else -H(3.5)), f"{nm} 30x60", 2.5)
         s.text(cx, cy + r + H(9), "B5 25x50 كمرة حافة منحنية حول الفتحة", 2.2)
+    s.text((BX0 + BX1) / 2, BY1 + H(9), f"شبكة {'سفلية' if face == 'bottom' else 'علوية'} كاملة {MESH_TXT} في الاتجاهين"
+           " + الإضافي الموضح", 4.0)
     # النصوص لكل إطار
     for fr in f["frames"]:
         dirx = fr["direction"] == "x"
@@ -255,24 +273,25 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
             a, b = along[j], along[j + 1]
             L = b - a
             cs, ms = sec["cs"], sec["ms"]
-            cs_txt = cs["bars"].split(" (")[0] if cs else "—"
-            ms_txt = ms["bars"].split(" (")[0] if ms else None
+            cs_txt = add_bars(cs["As_mm2_m"]) if cs else None
+            ms_txt = add_bars(ms["As_mm2_m"]) if ms else None
             if face == "bottom":
                 pos = (a + b) / 2
-                x0b, x1b = a + 150, b - 150
+                x0b, x1b = a + 0.15 * L, b - 0.15 * L
             else:
                 if sec["sec"] == "L":
                     pos, x0b, x1b = a + 0.18 * L, a - 0.0, a + 0.33 * L
                 else:
                     pos, x0b, x1b = b - 0.18 * L, b - 0.33 * L, b
             off = H(3.2)
-            # شريحة العمود: خط سيخ + نص
-            if dirx:
-                s.line(x0b, line + off * 0.4, x1b, line + off * 0.4, "ST-RFT")
-                s.text(pos, line + off, f"CS {cs_txt}", 2.2)
-            else:
-                s.line(line - off * 0.4, x0b, line - off * 0.4, x1b, "ST-RFT")
-                s.text(line - off, pos, f"CS {cs_txt}", 2.2, rot=90)
+            # شريحة العمود: إضافي فوق الشبكة (خط سيخ + نص) — لو مفيش إضافي مبيترسمش حاجة
+            if cs_txt:
+                if dirx:
+                    s.line(x0b, line + off * 0.4, x1b, line + off * 0.4, "ST-RFT")
+                    s.text(pos, line + off, f"CS {cs_txt}", 2.2)
+                else:
+                    s.line(line - off * 0.4, x0b, line - off * 0.4, x1b, "ST-RFT")
+                    s.text(line - off, pos, f"CS {cs_txt}", 2.2, rot=90)
             if ms_txt and fr["line"] < len(GY if dirx else GX) - 1:
                 nxt = (GY if dirx else GX)[fr["line"] + 1]
                 mid = (line + nxt) / 2
@@ -288,13 +307,14 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
             i, j = map(int, key.split(","))
             s.text(GX[i] - H(2), GY[j] - H(9), f"qup/qcup={p['ratio']:.2f}", 1.8, layer="ST-TEXT",
                    align=TextEntityAlignment.MIDDLE_RIGHT)
-        cant = D["cantilever"]["top"].split(" (")[0]
-        s.text((BX0 + BX1) / 2, -CANT / 2, f"تسليح علوي للكابولي {cant} عمودي على المحور A — يمتد 1.5×طول الكابولي داخل البلاطة",
+        cant = add_bars(float(D["cantilever"]["top"].split("(")[1].split(" ")[0]))
+        s.text((BX0 + BX1) / 2, -CANT / 2, f"علوي إضافي للكابولي {cant or '—'} عمودي على المحور A — يمتد 1.5×طول الكابولي داخل البلاطة",
                2.5)
-    legend = ["CS = شريحة العمود — MS = شريحة الوسط — القيم لكل متر عرض في اتجاه الخط المرسوم.",
-              f"البلاطة {T} مم — الشبكة الأساسية لا تقل عن 8Ø8/م في الاتجاهين (حد أدنى).",
-              ("التسليح العلوي فوق الأعمدة يمتد 0.33 من البحر من محور العمود على كل ناحية." if face == "top"
-               else "التسليح السفلي مستمر بطول البحر ويُوصل فوق الأعمدة بطول الرباط."),
+    legend = [f"البلاطة {T} مم — شبكة سفلية كاملة {MESH_TXT} + شبكة علوية كاملة {MESH_TXT} في الاتجاهين.",
+              "المرسوم = حديد إضافي فوق الشبكة (بين أسياخها) في المكان الموضح بس — CS شريحة العمود، MS شريحة الوسط.",
+              "لو مفيش إضافي مرسوم في منطقة، الشبكة لوحدها كفاية.",
+              ("الإضافي العلوي فوق الأعمدة يمتد 0.33 من البحر من محور العمود على كل ناحية." if face == "top"
+               else "الإضافي السفلي يمتد 0.70 من البحر في النص، والشبكة مستمرة وتُوصل بطول الرباط."),
               "أبعاد الأعمدة في لوحة المحاور والأعمدة VIL-ST-ZZ-101."]
     if void:
         legend.append("منطقة الفتحة المهشرة: مفيش بلاطة ولا تسليح — البلاطة حواليها على الكمرات B1–B5 (مذكرة الحسابات).")
@@ -305,7 +325,6 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
 
 def grid_sheet():
     s = Sheet(f"{PROJECT_CODE}-ST-ZZ-101", "مسقط المحاور والأعمدة", "كل الأدوار")
-    s.underlay("GF")
     s.grid()
     s.slab_edge(front=False)
     s.core()
@@ -323,7 +342,6 @@ def grid_sheet():
 def foundation_sheet():
     F = D["foundation"]
     s = Sheet(f"{PROJECT_CODE}-ST-B1-102", "لوحة الأساسات (قواعد منفصلة + سملات) والحوائط الساندة", "البدروم")
-    s.underlay("B1")
     s.grid()
     w = 250
     s.rect(BX0, BY0, BX1, BY1, "ST-WALL")
