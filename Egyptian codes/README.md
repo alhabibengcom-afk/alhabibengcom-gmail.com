@@ -83,6 +83,13 @@ curl -X POST localhost:8000/design/beam -H 'Content-Type: application/json' \
 
 متغيرات البيئة: `API_KEY` (لو اتحدد، طلبات التصميم لازم تبعت الهيدر `X-API-Key`)، `CORS_ORIGINS` (مواقع مسموح لها مفصولة بفواصل)، `MAX_ITEMS` (أقصى عدد عناصر في الطلب، الافتراضي 50). **على سيرفر مفتوح للنت حدد `API_KEY` وشغّله ورا HTTPS.**
 
+بـ Docker:
+```bash
+cd "Egyptian codes"
+docker build -t structural-api .
+docker run -d -p 8000:8000 -e API_KEY=غيّرها --restart unless-stopped structural-api
+```
+
 ### من Python
 ```python
 from ecp203 import design_beam, design_column, design_isolated_footing
