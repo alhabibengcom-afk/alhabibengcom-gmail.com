@@ -56,8 +56,10 @@ class Frame:
         sup_x = np.concatenate([[0], np.cumsum(self.spans)])
         for j, L in enumerate(self.spans):
             cL, cR = self.supports[j].c1 / 2, self.supports[j + 1].c1 / 2
-            pts = sorted({0, cL, L / 2, L - cR, L} | {L * k / self.n_el for k in range(1, self.n_el)})
+            pts = sorted({round(v, 9) for v in [0, cL, L / 2, L - cR, L] + [L * k / self.n_el for k in range(1, self.n_el)]})
             for a, b in zip(pts, pts[1:]):
+                if b - a < 1e-6:
+                    continue
                 xm = (a + b) / 2
                 in_col = xm < cL or xm > L - cR
                 c2 = self.supports[j].c2 if xm < L / 2 else self.supports[j + 1].c2

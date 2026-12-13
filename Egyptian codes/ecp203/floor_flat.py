@@ -92,6 +92,7 @@ def design_flat_slab_floor(x, y, h, SDL, LL, fcu=30, fy=400, col=(500, 500), col
 
     # ---------------- الإطارات
     col_loads = {}
+    frames_data = []
     for direction in ("x", "y"):
         layer_cover = cover if direction == "x" else cover + 12
         rep.step(f"— الإطارات في اتجاه {direction.upper()} —", "", "", "", "")
@@ -99,6 +100,9 @@ def design_flat_slab_floor(x, y, h, SDL, LL, fcu=30, fy=400, col=(500, 500), col
             pats = _patterns(len(fr.spans))
             env, Rmax, Mcmax = envelope(fr, P.LOAD_D * qD * fr.l2, P.LOAD_L * LL * fr.l2, pats)
             rows = []
+            fdata = {"name": name, "direction": direction, "line": k, "l2": fr.l2, "spans": list(fr.spans),
+                     "sections": []}
+            frames_data.append(fdata)
             for j, (mL, mp, mR) in enumerate(env):
                 cs, ms = _strip_widths(fr, j)
                 for sec, M, kind in (("وش يسار", mL, "neg"), ("موجب", mp, "pos"), ("وش يمين", mR, "neg")):
@@ -113,6 +117,9 @@ def design_flat_slab_floor(x, y, h, SDL, LL, fcu=30, fy=400, col=(500, 500), col
                     if not tmp.ok or a is None:
                         rep.check(f"{name} بحر {j+1} {sec}: القطاع كافي للعزم", 1, 0, "", P.REF_CMAX)
                     pos = "سفلي" if kind == "pos" else "علوي"
+                    fdata["sections"].append({"span": j, "sec": {"وش يسار": "L", "موجب": "M", "وش يمين": "R"}[sec],
+                                              "M": round(M, 1), "cs_width": cs, "ms_width": ms,
+                                              "cs": a, "ms": b, "face": "bottom" if kind == "pos" else "top"})
                     rows.append(f"بحر {j+1} {sec} ({pos}): M = {M:.0f} kN·m → شريحة عمود {a and a['bars']} | "
                                 f"شريحة وسط {b and b['bars']}")
             rep.step(f"إطار {name} (عرض {fr.l2:.2f} م، بحور {', '.join(f'{s:g}' for s in fr.spans)} م)",
@@ -136,6 +143,7 @@ def design_flat_slab_floor(x, y, h, SDL, LL, fcu=30, fy=400, col=(500, 500), col
     rep.step("— القص الثاقب عند كل عمود —", "", "", "", "")
     d_avg = h - cover - 12
     worst = 0
+    punching = {}
     for (i, j), d in sorted(col_loads.items()):
         cx, cy = g.col_size(i, j)
         loc = g.location(i, j)
@@ -144,6 +152,7 @@ def design_flat_slab_floor(x, y, h, SDL, LL, fcu=30, fy=400, col=(500, 500), col
         pr = check_flat_slab_punching(cx, cy, h, Vu, fcu, loc, cover)
         ratio = pr.results["ratio"]
         worst = max(worst, ratio)
+        punching[(i, j)] = {"ratio": ratio, "loc": loc, "Vu": round(Vu, 1)}
         rep.check(f"قص ثاقب عمود ({i+1},{j+1}) {loc}: qup/qcup", ratio, 1.0, "", P.REF_PUNCH)
     rep.note("القص الثاقب للأعمدة الطرفية والركنية بمعامل β تقريبي لتأثير العزوم المنقولة؛ لو قريب من الحد احسبه بدقة.")
 
@@ -153,5 +162,6 @@ def design_flat_slab_floor(x, y, h, SDL, LL, fcu=30, fy=400, col=(500, 500), col
     rep.step("أحمال الأعمدة من السقف ده (قصوى)", "Pu = رد فعل الإطار ، M = العزم المنقول للعمود المكافئ", " ؛ ".join(rows),
              "", "", P.REF_FS_EFM)
     rep.results = {"h_mm": h, "qu_kN_m2": round(qu, 2), "max_punching_ratio": round(worst, 2)}
+    rep.data = {"frames": frames_data, "col_loads": col_loads, "qu": qu, "qD": qD, "LL": LL, "punching": punching}
     rep.note("الترخيم والتشرخ مش محسوبين؛ والفتحات والأحمال المركزة مش متغطية.")
     return rep

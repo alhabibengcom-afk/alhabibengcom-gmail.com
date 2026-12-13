@@ -44,6 +44,7 @@ class Report:
     notes: list[str] = field(default_factory=list)
     results: dict = field(default_factory=dict)
     children: list = field(default_factory=list)
+    data: dict = field(default_factory=dict)
 
     def step(self, desc, formula, subst, value, unit="", ref=None):
         self.steps.append(Step(desc, formula, subst, value, unit, ref))
