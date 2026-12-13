@@ -26,7 +26,7 @@ area_cant = W * D["cant_front"] * 0.80   # البروز مش بعرض المبن
 
 
 def mm2(txt):
-    m = re.search(r"\(([\d.]+) mm²", str(txt))
+    m = re.search(r"\((?:As = )?([\d.]+) mm²", str(txt))
     return float(m.group(1)) if m else 0.0
 
 
@@ -39,13 +39,40 @@ def void_area():
 
 conc, steel = [], []
 
-# -------------------------------------------------------------- اللبشة
-R = D["raft"]
-A_r = R["Lx"] * R["Ly"]
-conc.append(("خرسانة عادية تحت اللبشة 10 سم", "م³", round(A_r * 0.10, 2), "1:2:4 — 250 kg أسمنت/م³"))
-conc.append((f"لبشة {int(R['t'])} مم", "م³", round(A_r * R["t"] / 1000, 2), "fcu 25"))
-mesh = (mm2(R["mesh_x"]) + mm2(R["mesh_y"])) * 2  # علوي + سفلي
-steel.append(("لبشة — شبكة علوية وسفلية في الاتجاهين", round(mesh * 1 * A_r * STEEL * LAP * 1.15), "+15% تسليح إضافي تحت الأعمدة"))
+# -------------------------------------------------------------- الأساسات
+F = D["foundation"]
+
+
+def bars_kg(txt, width, length):
+    return mm2(txt) * width * length * STEEL
+
+
+pc, fc_, fs_ = 0.0, 0.0, 0.0
+for f in F["footings"].values():
+    B, L, h = f["B"], f["L"], f["h"] / 1000
+    pc += (B + 0.2) * (L + 0.2) * 0.10
+    fc_ += B * L * h
+    r = f["results"]
+    fs_ += bars_kg(r.get("bars_along_L"), B, L + 0.6) + bars_kg(r.get("bars_along_B"), L, B + 0.6)
+for st in F["strips"]:
+    B, L, h = st["x1"] - st["x0"], st["y1"] - st["y0"], st["h"] / 1000
+    pc += (B + 0.2) * (L + 0.2) * 0.10
+    fc_ += B * L * h
+    r = st["results"]
+    if st["name"] == "CF1":
+        fs_ += (mm2(r.get("long_bottom")) + mm2(r.get("long_top"))) * B * L * STEEL + 2 * mm2(r.get("transverse_col1")) * 1.3 * B * STEEL
+    else:
+        fs_ += bars_kg(r.get("bars_along_L"), B, L + 0.6) + bars_kg(r.get("bars_along_B"), L, B + 0.6)
+conc.append(("خرسانة عادية تحت القواعد 10 سم", "م³", round(pc, 2), "1:2:4 — بروز 10 سم"))
+conc.append(("قواعد منفصلة + شريطية + مشتركة", "م³", round(fc_, 2), f"{len(F['footings'])} قاعدة + {len(F['strips'])} شريطة/مشتركة"))
+steel.append(("القواعد — تسليح سفلي (وعلوي للمشتركة)", round(fs_ * LAP), "شامل الجنشات تقريباً (+0.6 م لكل سيخ)"))
+perim_ = 2 * (W + Hb)
+tb2_len = (len(GX) - 2) * (GY[-1] - GY[0]) + (len(GY) - 2) * (GX[-1] - GX[0])
+v_tb = perim_ * 0.30 * 0.70 + tb2_len * 0.70 * 0.25 * 0.60
+conc.append(("سملات TB1 30x70 محيطية + TB2 25x60 داخلية", "م³", round(v_tb, 2), "الداخلية بعد خصم ~30% جوه القواعد"))
+steel.append(("السملات", round(v_tb * 120), "تقديري 120 كجم/م³"))
+conc.append(("بلاطة أرضية البدروم 15 سم (على الأرض)", "م³", round(W * Hb * 0.15, 2), "fcu 25"))
+steel.append(("بلاطة أرضية البدروم — 5Ø10/م اتجاهين وش واحد", round(2 * 393 * W * Hb * STEEL * LAP), ""))
 
 # -------------------------------------------------------------- الحوائط
 rw = D["retaining_wall"]
@@ -54,16 +81,16 @@ conc.append(("حوائط ساندة 25 سم (البدروم)", "م³", round(per
 rv = mm2(rw["results"].get("top")) + mm2(rw["results"].get("bottom"))
 steel.append(("حوائط ساندة — رأسي (وشين) + أفقي 6Ø10/م كل وش",
               round((rv * rw["H"] * perim + 2 * 471 * perim * rw["H"]) * STEEL * LAP), ""))
-core_h = 17.50 - (-1.80)
+core_h = 17.50 - (-2.40)
 cx0, cy0, cx1, cy1 = D["core_box"]
 core_len = 2 * ((cx1 - cx0) + (cy1 - cy0)) + 4 * 1.8
-conc.append(("حوائط قلب السلم والأسانسير 20 سم", "م³", round(core_len * 0.20 * core_h, 2), "من اللبشة لسقف غرفة الماكينة"))
+conc.append(("حوائط قلب السلم والأسانسير 20 سم", "م³", round(core_len * 0.20 * core_h, 2), "من الشرائط لسقف غرفة الماكينة"))
 cv = mm2(D["core"]["vertical"]) + mm2(D["core"]["horizontal"])
 steel.append(("حوائط القلب — رأسي وأفقي (وشين)", round(cv * core_len * core_h * STEEL * LAP), ""))
 
 # -------------------------------------------------------------- الأعمدة
 c_conc, c_steel = 0.0, 0.0
-heights = {"BSMT": 3.30, "1F-GF": 3.20, "2F-1F": 3.20, "3F-2F": 3.20, "RF-3F": 3.20}
+heights = {"BSMT": 3.30 + 0.6, "1F-GF": 3.20, "2F-1F": 3.20, "3F-2F": 3.20, "RF-3F": 3.20}
 for c in D["columns"].values():
     b, t = c["b"] / 1000, c["t"] / 1000
     for r in c["rows"]:
@@ -72,7 +99,7 @@ for c in D["columns"].values():
         c_steel += mm2(r["steel"]) * h * STEEL
         per = 2 * (b + t)
         c_steel += per * (h / 0.15) * 0.395  # كانات Ø8 كل 15 سم في المتوسط
-conc.append(("أعمدة (20 عمود × 5 أدوار)", "م³", round(c_conc, 2), ""))
+conc.append(("أعمدة (20 عمود × 5 أدوار + رقاب لحد القواعد)", "م³", round(c_conc, 2), ""))
 steel.append(("أعمدة — طولي + كانات", round(c_steel * LAP), "الكانات Ø8 بمتوسط 15 سم"))
 
 # -------------------------------------------------------------- البلاطات
@@ -151,7 +178,7 @@ for r in (m + 1, m + 2):
     ws2.cell(r, 2).font = Font(bold=True)
 
 ws3 = wb.create_sheet("ملخص")
-total_c = sum(r[2] for r in conc[1:])
+total_c = sum(r[2] for r in conc if not r[0].startswith("خرسانة عادية"))
 total_s = sum(r[1] for r in steel)
 sheet(ws3, ["البند", "القيمة", "ملاحظات"], [
     ("إجمالي الخرسانة المسلحة (م³)", round(total_c, 1), ""),

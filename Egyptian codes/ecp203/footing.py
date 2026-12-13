@@ -159,8 +159,18 @@ def design_isolated_footing(col_a, col_b, D, L, q_allow, fcu=25, fy=400, Mx_s=0.
         avail = over - cover
         rep.step(f"طول التماسك Ld (Ø{dia})", "Ld = α·β·η·(fy/γs)·Ø / (4·fbu) ، fbu = 0.30√(fcu/γc)",
                  f"1×{P.BETA_DEFORMED}×1×{fd:.1f}×{dia}/(4×{fbu:.3f})", Ld, "mm", P.REF_LD)
-        if not rep.check(f"الطول المتاح ≥ Ld ({name})", avail, Ld, "mm", P.REF_LD, "≥"):
-            rep.note(f"الطول المستقيم غير كافي ({name}): اعمل جنش 90° في أطراف الأسياخ أو قلل القطر.")
+        if avail >= Ld:
+            rep.check(f"الطول المستقيم ≥ Ld ({name})", avail, Ld, "mm", P.REF_LD, "≥")
+        else:
+            # أسياخ بجنش 90° طالع في عمق القاعدة: طول التماسك × 0.75 والطول المتاح يشمل الرجل الرأسية
+            Ld_h = P.HOOK_FACTOR * Ld
+            avail_h = avail + (h - 2 * cover)
+            rep.step(f"أسياخ بجنش 90° ({name})", "Ld,hook = 0.75·Ld ، المتاح = (x − c) + (h − 2c)",
+                     f"0.75×{Ld:.0f} ، {avail:.0f} + ({h:.0f} − {2*cover:.0f})", f"{Ld_h:.0f} / {avail_h:.0f}", "mm",
+                     P.REF_HOOK)
+            rep.check(f"الطول المتاح بالجنش ≥ Ld,hook ({name})", avail_h, Ld_h, "mm", P.REF_HOOK, "≥")
+            res[key] += " — بجنش 90°"
+            rep.note(f"أسياخ ({name}) لازم تتعمل بجنش 90° لفوق في أطرافها (الطول المستقيم مش كفاية).")
 
     rep.results = res
     return rep

@@ -1,7 +1,7 @@
 """التصميم الإنشائي الكامل — فيلا قطعة 101 (بدروم + أرضي + 3 أدوار + سطح).
 
-النظام: فلات سلاب (ECP 203-2020)، لبشة، حوائط ساندة للبدروم، قلب سلم/أسانسير خرساني.
-fcu = 25 N/mm²، fy = 400 N/mm² (كانات 240)، جهد التربة 1.0 kg/cm² (من المستخدم — يتأكد من تقرير التربة).
+النظام: فلات سلاب (ECP 203-2020)، قواعد منفصلة + سملات، شرائط تحت حوائط القلب، حوائط ساندة للبدروم.
+fcu = 25 N/mm²، fy = 400 N/mm² (كانات 240)، جهد التربة 1.5 kg/cm² (من المستخدم — يتأكد من تقرير التربة).
 
 التشغيل:  python3 design.py  → out/ (تقارير Markdown + بيانات JSON يستخدمها drawings.py و boq.py)
 الإحداثيات: m، الأصل (0,0) عند تقاطع المحور A مع المحور 1 (معيار المكتب).
@@ -20,7 +20,7 @@ import warnings  # noqa: E402
 
 warnings.filterwarnings("ignore")
 
-from ecp203 import (design_column, design_flat_slab_floor, design_raft, design_slab_strip,  # noqa: E402
+from ecp203 import (design_column, design_flat_slab_floor, design_slab_strip,  # noqa: E402
                     design_stair, design_two_way_slab, design_wall, design_beam)
 from ecp203 import params as P  # noqa: E402
 from ecp203.report import Report  # noqa: E402
@@ -31,7 +31,7 @@ OUT.mkdir(exist_ok=True)
 # ============================================================== المعطيات
 PROJECT = "فيلا قطعة 101"
 FCU, FY, FY_ST = 25, 400, 240
-Q_ALLOW = 98.1           # kN/m² = 1.0 kg/cm² (صافي — من المستخدم)
+Q_ALLOW = 147.1          # kN/m² = 1.5 kg/cm² (صافي — من المستخدم، يتأكد من تقرير التربة)
 GAMMA_SOIL = 18.0
 
 # شبكة المحاور (m) — الأصل عند A/1. المحاور الرقمية في اتجاه X، والحرفية في اتجاه Y.
@@ -54,7 +54,9 @@ FLOORS = [
     ("03", "سقف الثاني / أرضية الدور الثالث", 11.10, 3.5, 2.0, 3.20, 3.20),
     ("RF", "سقف الدور الثالث (السطح)", 14.30, 3.0, 2.0, 3.20, None),
 ]
-RAFT_TOP = -1.80
+RAFT_TOP = -1.80          # منسوب أرضية البدروم (بلاطة على الأرض فوق السملات)
+FOUND_LVL = -2.80         # منسوب التأسيس (بطن القواعد) — من المستخدم
+GAP = 0.10                # أقل مسافة بين حدود قاعدتين متجاورتين (m)
 LOAD_NOTE = ("الأحمال من المعرفة العامة لأن كود الأحمال 201 مش في المرجع: SDL = 1.5 تشطيبات + 2.0 حوائط موزعة "
              "(3.5 kN/m²)، والسطح 3.0 (عزل وبلاط). LL = 2.0 kN/m² للسكني والسطح، و3.0 للبلكونات.")
 
@@ -245,59 +247,223 @@ def w_at(s):  # s من أسفل الحائط
 
 ints = [(k + 0.5) * ds for k in range(n)]
 R_top = 3 / Hw ** 3 * sum(w_at(s) * s ** 2 * (3 * Hw - s) / 6 * ds for s in ints)
-M_base = R_top * Hw - sum(w_at(s) * s * ds for s in ints)
-M_span = max(R_top * (Hw - x) - sum(w_at(s) * (s - x) * ds for s in ints if s > x) for x in ints)
+M_base = R_top * Hw - sum(w_at(s) * s * ds for s in ints)           # حالة التثبيت عند السملة
+R_top_ss = sum(w_at(s) * s * ds for s in ints) / Hw                   # حالة الارتكاز البسيط
+M_span = max(R_top_ss * (Hw - x) - sum(w_at(s) * (s - x) * ds for s in ints if s > x) for x in ints)
 fac = 1.6
 rwall = design_slab_strip(250, FCU, FY, Mu_pos=fac * M_span, Mu_neg=fac * abs(M_base), cover=30,
                           title="الحائط الساند للبدروم (25 سم) — شريحة رأسية 1 م")
 rwall.step("ضغط التربة", "p = K0·(q + γ·d) ، K0 = 0.5 ، γ = 18 kN/m³ ، q = 10 kN/m²", "",
            f"من {K0*qsur:.1f} عند سطح الأرض لـ {w_at(0):.1f} kN/m² عند منسوب الأرضية", "",
            P.Ref("ضغط التربة في حالة السكون — من المعرفة العامة (كود 202 غير موجود)", None, False))
-rwall.step("التحليل", "حائط مثبت في اللبشة ومرتكز على سقف البدروم ، بحر 3.30 م", "",
-           f"Rtop = {R_top:.1f} kN/m ، M(قاعدة) = {M_base:.1f} ، M(بحر) = {M_span:.1f} kN·m/m (تشغيل)", "")
-rwall.note("مفيش مياه جوفية فوق منسوب اللبشة (افتراض): لو تقرير التربة أثبت مياه، الحائط واللبشة يتعاد تصميمهم "
+rwall.step("التحليل (غلاف حالتين)", "بحر 3.30 م بين بلاطة الأرضية/السملة (−1.80) وسقف البدروم (+1.50)", "",
+           f"M موجب (ارتكاز بسيط) = {M_span:.1f} ، M سالب عند القاعدة (تثبيت في السملة) = {abs(M_base):.1f} kN·m/m (تشغيل)", "")
+rwall.note("الحائط بيقعد على السملة المحيطية (TB1)، وبلاطة أرضية البدروم 15 سم بتسنده من تحت.")
+rwall.note("مفيش مياه جوفية فوق منسوب التأسيس (افتراض): لو تقرير التربة أثبت مياه، الحائط والأساسات يتعاد تصميمهم "
            "للضغط الهيدروستاتيكي والطفو، مع عزل مياه.")
 reports.append(rwall)
 summary["retaining_wall"] = {"t": 250, "H": Hw, "Mbase": M_base, "Mspan": M_span,
                              "results": {k: str(v) for k, v in rwall.results.items()}}
 
-# ============================================================== 8) اللبشة
-EXT = 0.70  # بروز اللبشة برة وش الحوائط
-rx0, ry0 = BODY[0] - EXT, BODY[1] - EXT
-Lx, Ly = BODY[2] - BODY[0] + 2 * EXT, BODY[3] - BODY[1] + 2 * EXT
+# ============================================================== 8) القواعد المنفصلة + الشرائط + السملات
+from ecp203 import design_isolated_footing  # noqa: E402
+
+Df = -FOUND_LVL                                   # عمق التأسيس من الأرض الطبيعية
 perim = 2 * ((BODY[2] - BODY[0]) + (BODY[3] - BODY[1]))
-W_walls = P.GAMMA_RC * 0.25 * Hw * perim
-perim_cols = [c for c in cols.values() if c["loc"] != "interior"]
-raft_cols = []
+W_wall_m = P.GAMMA_RC * 0.25 * Hw                 # وزن الحائط الساند لكل متر (تشغيل)
+qD_ratio = 0.78                                   # (SW+SDL)/(SW+SDL+LL) ≈ 9.5/11.5
+CORE_LINE = 125.0                                 # حمل تشغيل حوائط القلب kN/m (180 قصوى ÷ 1.45)
+cx0, cy0, cx1, cy1 = CORE
+in_core = {(0, 2), (0, 3)}                        # CC1 و CD1 جوه حائط القلب الشمال
+COMBINED = {(1, 2), (1, 3)}                       # CC2 + CD2: مستحيل يفضلوا منفصلين (محشورين بين SF2 وبعض) → مشتركة
+
+# --- شرائط حوائط القلب (مستطيلات: x0,y0,x1,y1) — اليمين لا مركزية لجوه
+strips = []
+foot_reports = []
+
+
+def strip_footing(name, length, along_x, line_load, extra=0.0, ecc_inward=False, fixed=None):
+    Ptot = line_load * length + extra
+    r = design_isolated_footing(200, round(length * 1000), round(Ptot * qD_ratio, 1), round(Ptot * (1 - qD_ratio), 1),
+                                Q_ALLOW, fcu=FCU, fy=FY, cover=75, location="interior",
+                                title=f"قاعدة شريطية {name} تحت حائط القلب (طول {length:.2f} م)")
+    r.note("اتصممت بأداة القواعد كقاعدة تحت 'عمود' 20 سم × طول الحائط. الحمل = حمل الحائط + أي أعمدة جواه.")
+    if ecc_inward:
+        r.note("القاعدة دي لا مركزية لجوه القلب (وش الحائط الخارجي = حدها) علشان متتداخلش مع قاعدة CC2. "
+               "اللامركزية بيشيلها صندوق القلب الجاسئ والسملات — لازم تتراجع في التحليل النهائي.")
+    foot_reports.append(r)
+    return r
+
+
+def dims(rep):
+    B, L, h = rep.results["B × L × h"].replace(" mm", "").split(" × ")
+    return float(B) / 1000, float(L) / 1000, float(h)
+
+
+# الحائط الشمال (x = cx0 + 0.1) + CC1 + CD1
+extra_left = sum(cols[name_col(i, j)]["rows"][-1]["Ps"] for i, j in in_core)
+rl = strip_footing("SF1", cy1 - cy0, False, CORE_LINE, extra_left)
+Bl, Ll, hl = dims(rl)
+xc = cx0 + 0.10
+strips.append({"name": "SF1", "x0": xc - Bl / 2, "y0": (cy0 + cy1) / 2 - Ll / 2, "x1": xc + Bl / 2,
+               "y1": (cy0 + cy1) / 2 + Ll / 2, "h": hl, "rep": rl.results})
+# الحائط اليمين (x = cx1 - 0.1) لا مركزي لجوه
+rr_ = strip_footing("SF2", cy1 - cy0, False, CORE_LINE, ecc_inward=True)
+Br, Lr, hr = dims(rr_)
+strips.append({"name": "SF2", "x0": cx1 - Br, "y0": (cy0 + cy1) / 2 - Lr / 2, "x1": cx1, "y1": (cy0 + cy1) / 2 + Lr / 2,
+               "h": hr, "rep": rr_.results})
+# بير الأسانسير: قاعدة/حفرة تحت حوائطه (طول 4×1.8 م)
+Pe_ = CORE_LINE * 7.2
+x_lo = strips[0]["x1"] + GAP          # بعد SF1
+x_hi = strips[1]["x0"] - GAP          # قبل SF2
+B_e = math.floor((x_hi - x_lo) * 20) / 20
+L_e = math.ceil(1.1 * Pe_ / Q_ALLOW / B_e * 20) / 20
+re_ = design_isolated_footing(1800, 1800, round(Pe_ * qD_ratio, 1), round(Pe_ * (1 - qD_ratio), 1),
+                              Q_ALLOW, fcu=FCU, fy=FY, B=B_e * 1000, Lf=L_e * 1000, cover=75,
+                              title=f"قاعدة بئر الأسانسير SF3 {B_e:.2f}×{L_e:.2f} م (حفرة 1.20 م تحت أرضية البدروم)")
+re_.note("العرض محدود بالمسافة بين الشريطتين SF1 وSF2. بطن الحفرة أوطى من باقي القواعد بـ 1.20 م: "
+         "الحفر والتربة تحتها لازم تتراجع، وحوائط الحفرة 20 سم بتتصمم كحوائط ساندة صغيرة.")
+foot_reports.append(re_)
+Be, Le, he = dims(re_)
+xe = (x_lo + x_hi) / 2
+strips.append({"name": "SF3", "x0": xe - Be / 2, "y0": 13.05 - Le / 2, "x1": xe + Be / 2, "y1": 13.05 + Le / 2,
+               "h": he, "rep": re_.results})
+
+# --- القواعد المنفصلة (بأبعاد متعدلة عند التداخل)
+fdata = {}
 for c in cols.values():
-    base = c["rows"][-1]
-    Ps = base["Ps"] + (W_walls / len(perim_cols) if c["loc"] != "interior" else 0)
-    qD_ratio = 0.78  # نسبة الحمل الميت من حمل التشغيل (SW+SDL)/(SW+SDL+LL) ≈ 9.5/11.5
-    raft_cols.append({"x": round(c["x"] - rx0, 3), "y": round(c["y"] - ry0, 3), "c1": c["b"], "c2": c["t"],
-                      "D": round(Ps * qD_ratio, 1), "L": round(Ps * (1 - qD_ratio), 1)})
-# الجهد المسموح الإجمالي = الصافي + وزن التربة المحفورة (بيتحسب بعد ما السمك يتحدد، بتكرار)
-t_guess = 600
-for _ in range(3):
-    Df = -(RAFT_TOP - t_guess / 1000)
-    q_gross_allow = Q_ALLOW + GAMMA_SOIL * Df
-    rr = design_raft(round(Lx, 2), round(Ly, 2), raft_cols, q_allow=round(q_gross_allow, 1), fcu=FCU, fy=FY, cover=75,
-                     title=f"اللبشة {Lx:.2f}×{Ly:.2f} م — منسوب السطح {RAFT_TOP:+.2f}")
-    if rr.results["t_mm"] == t_guess:
+    if (c["i"], c["j"]) in in_core | COMBINED:
+        continue
+    Ps = c["rows"][-1]["Ps"] + (W_wall_m * ((GX[min(c['i'] + 1, 4)] - GX[max(c['i'] - 1, 0)]) / 2
+                                            if c["j"] in (0, 3) else 0)
+                                 + W_wall_m * ((GY[min(c['j'] + 1, 3)] - GY[max(c['j'] - 1, 0)]) / 2
+                                               if c["i"] in (0, 4) else 0))
+    r0 = design_isolated_footing(c["b"], c["t"], round(Ps * qD_ratio, 1), round(Ps * (1 - qD_ratio), 1), Q_ALLOW,
+                                 fcu=FCU, fy=FY, cover=75, location="interior")
+    B, L, _ = dims(r0)
+    fdata[name_col(c["i"], c["j"])] = {"x": c["x"], "y": c["y"], "b": c["b"], "t": c["t"], "Ps": Ps, "B": B, "L": L,
+                                       "A": B * L}
+
+
+def rect(f):
+    return (f["x"] - f["B"] / 2, f["y"] - f["L"] / 2, f["x"] + f["B"] / 2, f["y"] + f["L"] / 2)
+
+
+def overlap(r1, r2, g=GAP):
+    return not (r1[2] + g <= r2[0] or r2[2] + g <= r1[0] or r1[3] + g <= r2[1] or r2[3] + g <= r1[1])
+
+
+def rnd(v):
+    return math.ceil(v * 20 - 1e-9) / 20
+
+
+# --- القاعدة المشتركة CF1 (CC2 + CD2) على المحور 2 — العرض محدود بـ SF2 (x ≤ 4.30) من الشمال
+from ecp203 import design_combined_footing  # noqa: E402
+c1_, c2_ = cols[name_col(1, 2)], cols[name_col(1, 3)]
+P1, P2 = c1_["rows"][-1]["Ps"], c2_["rows"][-1]["Ps"] + W_wall_m * (GX[2] - GX[0]) / 2
+B_cf = math.floor(2 * (GX[1] - CORE[2] - GAP) * 20) / 20
+xr_ = P2 * (GY[3] - GY[2]) / (P1 + P2)
+L_need = 1.1 * (P1 + P2) / (Q_ALLOW * B_cf)
+x1_cf = rnd_ = math.ceil((L_need / 2 - xr_) * 20) / 20
+rcf = design_combined_footing({"a": c1_["b"], "b": c1_["t"], "D": round(P1 * qD_ratio, 1), "L": round(P1 * (1 - qD_ratio), 1)},
+                              {"a": c2_["b"], "b": c2_["t"], "D": round(P2 * qD_ratio, 1), "L": round(P2 * (1 - qD_ratio), 1)},
+                              spacing=GY[3] - GY[2], q_allow=Q_ALLOW, fcu=FCU, fy=FY, x1=x1_cf, B=B_cf,
+                              title="قاعدة مشتركة CF1 للعمودين CC2 + CD2 (على المحور 2)")
+rcf.note("القاعدتين المنفصلتين كانوا هيركبوا على بعض (مساحة كل واحدة كبيرة، والعرض محدود بشريطة القلب SF2)، "
+         "فاتعملت قاعدة مشتركة للزوج ده بس. باقي القواعد منفصلة.")
+foot_reports.append(rcf)
+Bcf, Lcf_mm, hcf = [float(v) for v in rcf.results["B × L × h"].replace(" mm", "").split(" × ")]
+Lcf = Lcf_mm / 1000
+y_bot = GY[2] - x1_cf
+strips.append({"name": "CF1", "x0": GX[1] - Bcf / 2000, "y0": y_bot, "x1": GX[1] + Bcf / 2000, "y1": y_bot + Lcf,
+               "h": hcf, "rep": rcf.results})
+
+for _ in range(30):
+    changed = False
+    names = list(fdata)
+    obstacles = [("S", (s_["x0"], s_["y0"], s_["x1"], s_["y1"])) for s_ in strips]
+    for a_ in names:
+        fa = fdata[a_]
+        others = [(n_, rect(fdata[n_])) for n_ in names if n_ != a_] + obstacles
+        for n_, rb in others:
+            ra = rect(fa)
+            if not overlap(ra, rb):
+                continue
+            ox = min(ra[2], rb[2]) - max(ra[0], rb[0])
+            oy = min(ra[3], rb[3]) - max(ra[1], rb[1])
+            if ox <= oy:   # اقطع في X: نص العرض ≤ المسافة للعائق
+                lim = (rb[0] - fa["x"] - GAP) if rb[0] > fa["x"] else (fa["x"] - rb[2] - GAP)
+                if n_ != "S":
+                    lim = min(lim, abs(fdata[n_]["x"] - fa["x"]) / 2 - GAP / 2)
+                newB = math.floor(2 * lim * 20) / 20
+                if newB < fa["B"] and newB > 0.6:
+                    fa["B"] = newB
+                    fa["L"] = rnd(fa["A"] / newB)
+                    changed = True
+            else:
+                lim = (rb[1] - fa["y"] - GAP) if rb[1] > fa["y"] else (fa["y"] - rb[3] - GAP)
+                if n_ != "S":
+                    lim = min(lim, abs(fdata[n_]["y"] - fa["y"]) / 2 - GAP / 2)
+                newL = math.floor(2 * lim * 20) / 20
+                if newL < fa["L"] and newL > 0.6:
+                    fa["L"] = newL
+                    fa["B"] = rnd(fa["A"] / newL)
+                    changed = True
+    if not changed:
         break
-    t_guess = rr.results["t_mm"]
-rr.note(f"q allow في فحص البرنامج = الجهد الصافي {Q_ALLOW} + γ·Df = {q_gross_allow:.1f} kN/m² (جهد إجمالي)، "
-        "والفحص بالجهد الصافي تحت.")
-rr.note(f"وزن حوائط البدروم ({W_walls:.0f} kN) اتوزع على أعمدة المحيط.")
-t_raft = rr.results["t_mm"]
-Df = -(RAFT_TOP - t_raft / 1000)
-relief = GAMMA_SOIL * Df
-gross = rr.results["q_max_service"]
-rr.step("الجهد الصافي على التربة", "q_net = q_gross − γ·Df", f"{gross:.1f} − 18×{Df:.2f}", gross - relief, "kN/m²",
-        P.Ref("مقارنة بالجهد الصافي المسموح من تقرير التربة", None, False))
-rr.check("q_net ≤ q_allow (1.0 kg/cm²)", gross - relief, Q_ALLOW, "kN/m²", P.REF_FOUNDATION_SOIL)
-reports.append(rr)
-summary["raft"] = {"x0": rx0, "y0": ry0, "Lx": Lx, "Ly": Ly, "t": t_raft, "q_gross": gross, "q_net": gross - relief,
-                   "mesh_x": rr.results.get("mesh_x"), "mesh_y": rr.results.get("mesh_y"), "ok": rr.ok}
+
+footings = {}
+for n_, f in fdata.items():
+    r = design_isolated_footing(f["b"], f["t"], round(f["Ps"] * qD_ratio, 1), round(f["Ps"] * (1 - qD_ratio), 1), Q_ALLOW,
+                                fcu=FCU, fy=FY, B=f["B"] * 1000, Lf=f["L"] * 1000, cover=75,
+                                title=f"قاعدة العمود {n_} — {f['B']:.2f}×{f['L']:.2f} م")
+    B, L, h = dims(r)
+    clash = [m for m, rb in [(m, rect(fdata[m])) for m in fdata if m != n_] +
+             [(s_["name"], (s_["x0"], s_["y0"], s_["x1"], s_["y1"])) for s_ in strips] if overlap(rect(f), rb, 0.0)]
+    if clash:
+        r.check(f"مفيش تداخل مع القواعد المجاورة ({', '.join(clash)})", 1, 0, "", P.REF_FOUNDATION_SOIL)
+    foot_reports.append(r)
+    footings[n_] = {"x": f["x"], "y": f["y"], "B": B, "L": L, "h": h, "results": {k: str(v) for k, v in r.results.items()},
+                    "ok": r.ok, "clash": clash}
+
+strip_clash = [(a_["name"], b_["name"]) for k_, a_ in enumerate(strips) for b_ in strips[k_ + 1:]
+               if overlap((a_["x0"], a_["y0"], a_["x1"], a_["y1"]), (b_["x0"], b_["y0"], b_["x1"], b_["y1"]), 0.0)]
+if strip_clash:
+    foot_reports[-1].check(f"مفيش تداخل بين الشرائط/القاعدة المشتركة {strip_clash}", 1, 0, "", P.REF_FOUNDATION_SOIL)
+
+# --- تجميع الأنواع (نفس الأبعاد والتسليح = نفس النوع)
+types = {}
+for n_, f in sorted(footings.items(), key=lambda kv: -kv[1]["B"] * kv[1]["L"]):
+    key = (f["B"], f["L"], f["h"], f["results"].get("bars_along_L"), f["results"].get("bars_along_B"))
+    types.setdefault(key, []).append(n_)
+ftypes = []
+for k, (key, members) in enumerate(types.items(), 1):
+    ftypes.append({"type": f"F{k}", "B": key[0], "L": key[1], "h": key[2], "bars_L": key[3], "bars_B": key[4],
+                   "cols": members})
+    for m in members:
+        footings[m]["type"] = f"F{k}"
+
+# --- السملات
+tb1_w = P.LOAD_D * (W_wall_m + P.GAMMA_RC * 0.30 * 0.70)
+tb1 = design_beam(300, 700, FCU, FY, Mu_pos=tb1_w * 5.7 ** 2 / 10, Mu_neg=tb1_w * 5.7 ** 2 / 10, Qu=0.6 * tb1_w * 5.7,
+                  fy_st=FY_ST, title="سملة محيطية TB1 30x70 — تحت الحائط الساند (بحر 5.70 م)")
+tb1.note("حمل الحائط الساند + وزن السملة، بمعاملات wL²/10. السملة كمان بتربط القواعد وبتشيل رد فعل الحائط الأفقي.")
+tb2_w = P.LOAD_D * P.GAMMA_RC * 0.25 * 0.60 + P.LOAD_D * 0.15 * P.GAMMA_RC * 1.0
+tb2 = design_beam(250, 600, FCU, FY, Mu_pos=tb2_w * 5.7 ** 2 / 10, Mu_neg=tb2_w * 5.7 ** 2 / 10, Qu=0.6 * tb2_w * 5.7,
+                  fy_st=FY_ST, title="سملة داخلية TB2 25x60 — ربط القواعد (بحر 5.70 م)")
+tb2.note("السملات الداخلية للربط: تتصمم كمان لقوة محورية 10% من أكبر حمل عمود متصل (حوالي 280 kN شد/ضغط) — "
+         "التسليح الطولي المختار (≥ 4Ø16) بيغطيها: 0.1×2800 kN ÷ (400/1.15) ≈ 805 mm².")
+foot_reports += [tb1, tb2]
+reports.extend(foot_reports)
+
+worst = max(float(r.results.get("q_service", 0) or 0) for r in foot_reports if "q_service" in r.results) \
+    if any("q_service" in r.results for r in foot_reports) else None
+summary["foundation"] = {"level": FOUND_LVL, "q_allow": Q_ALLOW, "footings": footings, "types": ftypes,
+                         "strips": [{k: v for k, v in s_.items() if k != "rep"} | {"results": {k: str(v) for k, v in
+                                                                                    s_["rep"].items()}} for s_ in strips],
+                         "tb1": {k: str(v) for k, v in tb1.results.items()},
+                         "tb2": {k: str(v) for k, v in tb2.results.items()},
+                         "ok": all(r.ok for r in foot_reports)}
 
 # ============================================================== التقرير
 summary["ok_all"] = all(r.ok for r in reports)
@@ -314,10 +480,10 @@ def _default(o):
 
 head = [f"# مذكرة الحسابات الإنشائية — {PROJECT}", "",
         "**الكود:** ECP 203-2020 (كل العناصر). **المواد:** fcu = 25 N/mm²، fy = 400 N/mm²، كانات 240. "
-        f"**التربة:** جهد صافي مسموح {Q_ALLOW} kN/m² (1.0 kg/cm² — من المالك، يتأكد من تقرير التربة).", "",
+        f"**التربة:** جهد صافي مسموح {Q_ALLOW} kN/m² (1.5 kg/cm² — من المالك، يتأكد من تقرير التربة)، والتأسيس عند {FOUND_LVL:+.2f}.", "",
         "## الفروض العامة", "",
-        f"- النظام الإنشائي: فلات سلاب {SLAB_T} مم على شبكة أعمدة {len(GX)}×{len(GY)}، ولبشة، وحوائط ساندة 25 سم للبدروم، "
-        "وقلب سلم/أسانسير خرساني 20 سم.",
+        f"- النظام الإنشائي: فلات سلاب {SLAB_T} مم على شبكة أعمدة {len(GX)}×{len(GY)}، وقواعد منفصلة مربوطة بسملات، "
+        "وقواعد شريطية تحت حوائط قلب السلم/الأسانسير (20 سم)، وحوائط ساندة 25 سم للبدروم.",
         f"- {LOAD_NOTE}",
         "- التحليل: إطار مكافئ (الباب 6 صفحة 256) في الاتجاهين بكل ترتيبات الحمل الحي، وأعمدة مقيدة (القلب بيمنع الحركة الجانبية).",
         "- **مش متغطي (لازم يتعمل قبل الاعتماد):** التحليل الجانبي للزلازل والرياح (كود 201 مش في المرجع)، الترخيم، "
@@ -331,4 +497,8 @@ head.append("")
 body = "\n\n".join(r.to_markdown() for r in reports)
 (OUT / "calc_report.md").write_text("\n".join(head) + "\n\n" + body, encoding="utf-8")
 print("OK" if summary["ok_all"] else "FAILING:", *summary["failing"], sep="\n - ")
-print("raft t =", t_raft, "q_gross", gross, "q_net", round(gross - relief, 1))
+for t_ in ftypes:
+    print(t_["type"], t_["B"], "x", t_["L"], "h", t_["h"], t_["cols"])
+for s_ in strips:
+    print(s_["name"], round(s_["x1"] - s_["x0"], 2), "x", round(s_["y1"] - s_["y0"], 2), "h", s_["h"])
+print("clashes:", {n_: f["clash"] for n_, f in footings.items() if f["clash"]}, "strip clashes:", strip_clash)
