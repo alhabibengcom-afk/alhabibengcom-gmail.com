@@ -11546,12 +11546,12 @@
     "y0": 11.575000000000001,
     "x1": 3.3499999999999996,
     "y1": 14.525,
-    "h": 400.0,
+    "h": 500.0,
     "results": {
-     "B × L × h": "2300 × 2950 × 400 mm",
+     "B × L × h": "2300 × 2950 × 500 mm",
      "qu_kN_m2": "191.5",
-     "bars_along_L": "5Ø12/m (As = 565 mm²/m ≥ 464) — بجنش 90°",
-     "bars_along_B": "5Ø12/m (As = 565 mm²/m ≥ 464) — بجنش 90°"
+     "bars_along_L": "6Ø12/m (As = 679 mm²/m ≥ 614) — بجنش 90°",
+     "bars_along_B": "6Ø12/m (As = 679 mm²/m ≥ 614) — بجنش 90°"
     }
    },
    {
@@ -11572,45 +11572,69 @@
    }
   ],
   "tb1": {
-   "positive.d_mm": "657.0",
-   "positive.As_req_mm2": "542.1",
-   "positive.As_min_mm2": "554.3",
-   "positive.As_design_mm2": "554.3",
-   "positive.As_comp_mm2": "55.4",
-   "positive.tension_bars": "5Ø12 (565 mm², 1 صف)",
+   "positive.d_mm": "557.0",
+   "positive.As_req_mm2": "626.5",
+   "positive.As_min_mm2": "470.0",
+   "positive.As_design_mm2": "626.5",
+   "positive.As_comp_mm2": "62.6",
+   "positive.tension_bars": "2Ø20 (628 mm², 1 صف)",
    "positive.compression_bars": "2Ø10 (157 mm²)",
-   "negative.d_mm": "657.0",
-   "negative.As_req_mm2": "542.1",
-   "negative.As_min_mm2": "554.3",
-   "negative.As_design_mm2": "554.3",
+   "negative.d_mm": "557.0",
+   "negative.As_req_mm2": "626.5",
+   "negative.As_min_mm2": "470.0",
+   "negative.As_design_mm2": "626.5",
    "negative.As_comp_mm2": "0.0",
-   "negative.tension_bars": "5Ø12 (565 mm², 1 صف)",
-   "shear.qu_N_mm2": "0.629",
+   "negative.tension_bars": "2Ø20 (628 mm², 1 صف)",
+   "shear.qu_N_mm2": "0.72",
    "shear.stirrups": "2 فرع Ø8 @ 200 mm",
-   "shear.stirrups_per_m": "5.0"
+   "shear.stirrups_per_m": "5.0",
+   "التسليح المعتمد للتنفيذ": "4Ø16 علوي + 4Ø16 سفلي + 2Ø12 جانبي (كل وش) — كانات 2 فرع Ø8 @ 200 mm"
   },
   "tb2": {
    "positive.d_mm": "557.0",
-   "positive.As_req_mm2": "185.4",
-   "positive.As_min_mm2": "241.0",
-   "positive.As_design_mm2": "241.0",
-   "positive.As_comp_mm2": "24.1",
+   "positive.As_req_mm2": "203.9",
+   "positive.As_min_mm2": "265.1",
+   "positive.As_design_mm2": "265.1",
+   "positive.As_comp_mm2": "26.5",
    "positive.tension_bars": "2Ø14 (308 mm², 1 صف)",
    "positive.compression_bars": "2Ø10 (157 mm²)",
    "negative.d_mm": "557.0",
-   "negative.As_req_mm2": "185.4",
-   "negative.As_min_mm2": "241.0",
-   "negative.As_design_mm2": "241.0",
+   "negative.As_req_mm2": "203.9",
+   "negative.As_min_mm2": "265.1",
+   "negative.As_design_mm2": "265.1",
    "negative.As_comp_mm2": "0.0",
    "negative.tension_bars": "2Ø14 (308 mm², 1 صف)",
-   "shear.qu_N_mm2": "0.258",
+   "shear.qu_N_mm2": "0.236",
    "shear.stirrups": "2 فرع Ø8 @ 200 mm",
-   "shear.stirrups_per_m": "5.0"
+   "shear.stirrups_per_m": "5.0",
+   "التسليح المعتمد للتنفيذ": "3Ø16 علوي + 3Ø16 سفلي + 2Ø12 جانبي (كل وش) — كانات 2 فرع Ø8 @ 200 mm"
   },
-  "ok": false
+  "tb_size": [
+   300,
+   600
+  ],
+  "tb1_bars": [
+   4,
+   16
+  ],
+  "tb2_bars": [
+   3,
+   16
+  ],
+  "ok": true
  },
- "ok_all": false,
- "failing": [
-  "قاعدة بئر الأسانسير SF3 2.30×2.95 م (حفرة 1.20 م تحت أرضية البدروم)"
- ]
+ "mesh": {
+  "bottom": {
+   "n": 5,
+   "dia": 12,
+   "As": 565.4866776461628
+  },
+  "top": {
+   "n": 5,
+   "dia": 10,
+   "As": 392.69908169872417
+  }
+ },
+ "ok_all": true,
+ "failing": []
 }

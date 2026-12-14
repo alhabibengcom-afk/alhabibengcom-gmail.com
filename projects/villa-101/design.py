@@ -24,6 +24,10 @@ from ecp203 import (design_column, design_flat_slab_floor, design_slab_strip,  #
                     design_stair, design_two_way_slab, design_wall, design_beam)
 from ecp203 import params as P  # noqa: E402
 from ecp203.report import Report  # noqa: E402
+from ecp203.footing import development_length  # noqa: E402
+
+sys.path.insert(0, str(HERE / "lib"))
+import mesh as MS  # noqa: E402
 
 OUT = HERE / "out"
 OUT.mkdir(exist_ok=True)
@@ -103,6 +107,68 @@ summary = {"project": PROJECT, "grid": {"x": GX, "y": GY, "ax_x": AX_X, "ax_y": 
 reports: list[Report] = []
 
 # ============================================================== 1) البلاطات (إطار مكافئ)
+STRIP_NAME = {"cs": "شريحة العمود", "ms": "شريحة الوسط"}
+SEC_NAME = {"L": "ركيزة يسار", "M": "منتصف البحر", "R": "ركيزة يمين"}
+
+
+def mesh_report(code, title, lvl, r):
+    """تقرير نظام التسليح: شبكة كاملة سفلية + علوية في الاتجاهين، وإضافي بين أسياخها حيث As,req > As,mesh."""
+    m = Report(title=f"تسليح البلاطة — {title} ({lvl:+.2f}): شبكة كاملة + إضافي")
+    t, d_b = SLAB_T, SLAB_T - COVER - MS.MESH["bottom"][1] * 1.5
+    rho = P.MIN_RHO_ABS_MILD if P.is_mild(FY) else P.MIN_RHO_ABS_HT
+    As_min = m.step("أقل تسليح للبلاطة (لكل متر)", "max(0.6/fy · b·d , ρabs · b·t)",
+                    f"max(0.6/{FY}×1000×{d_b:.0f} , {rho}×1000×{t})", max(P.SLAB_MIN_RHO_NUM / FY * 1000 * d_b, rho * 1000 * t),
+                    "mm²/m", P.REF_SLAB_MIN)
+    for face, lab in (("bottom", "السفلية"), ("top", "العلوية")):
+        n, dia = MS.MESH[face]
+        a = m.step(f"مساحة الشبكة {lab} {MS.mesh_txt(face)} (كل اتجاه)", "n · π·Ø²/4", f"{n}×π×{dia}²/4",
+                   MS.mesh_as(face), "mm²/m")
+        m.check(f"الشبكة {lab} ≥ أقل تسليح", a, As_min, "mm²/m", P.REF_SLAB_MIN, "≥")
+        m.check(f"مسافة أسياخ الشبكة {lab} ≤ أقصى مسافة", MS.mesh_spacing(face), P.SLAB_MAX_SPACING, "mm",
+                P.REF_SLAB_SPACING)
+        m.check(f"عدد أسياخ الشبكة {lab} ≥ الحد الأدنى للمتر", n, P.SLAB_MIN_BARS_PER_M, "سيخ/م", P.REF_SLAB_SPACING, "≥")
+    for face, dia in (("bottom", MS.MESH["bottom"][1]), ("top", MS.MESH["top"][1])):
+        Ld, _ = development_length(FY, FCU, dia)
+        m.step(f"طول التماسك لسيخ الشبكة Ø{dia}", "Ld = β(fy/γs)Ø/(4fbu) ≥ حد أدنى", f"Ø{dia}", Ld, "mm", P.REF_LD)
+    # جدول كل القطاعات
+    rows, worst = [], {}
+    for f in r.data["frames"]:
+        along = GX if f["direction"] == "x" else GY
+        ax = AX_Y[f["line"]] if f["direction"] == "x" else AX_X[f["line"]]
+        for sec in f["sections"]:
+            face = sec["face"]
+            a_, b_ = along[sec["span"]], along[sec["span"] + 1]
+            for st in ("cs", "ms"):
+                dd = sec.get(st)
+                if not dd:
+                    continue
+                req = float(dd["As_mm2_m"])
+                txt, a_add, a_tot = MS.add_bars(req, face)
+                rows.append((f"{'X' if f['direction'] == 'x' else 'Y'}-{ax}", f"{sec['span'] + 1}: {b_ - a_:.2f}",
+                             SEC_NAME.get(sec["sec"], sec["sec"]), STRIP_NAME[st], "سفلي" if face == "bottom" else "علوي",
+                             f"{float(sec['M']):.1f}", f"{req:.0f}", MS.mesh_txt(face), txt or "—", f"{a_tot:.0f}",
+                             "✓" if a_tot >= req - 1 else "✗"))
+                k = face
+                if k not in worst or req > worst[k][0]:
+                    worst[k] = (req, a_tot, rows[-1][0] + " بحر " + rows[-1][1] + " " + rows[-1][2] + " " + rows[-1][3])
+    for face, (req, tot, where) in worst.items():
+        m.check(f"أكبر تسليح {'سفلي' if face == 'bottom' else 'علوي'} مطلوب ({where}): الشبكة + الإضافي ≥ As,req",
+                tot, req, "mm²/m", None, "≥")
+    m.check("كل القطاعات: الشبكة + الإضافي ≥ المطلوب", sum(1 for x in rows if x[-1] == "✗"), 0, "قطاع")
+    n_add = sum(1 for x in rows if x[8] != "—")
+    m.results = {"الشبكة السفلية": f"{MS.mesh_txt('bottom')} في الاتجاهين (كل {MS.mesh_spacing('bottom'):.0f} مم)",
+                 "الشبكة العلوية": f"{MS.mesh_txt('top')} في الاتجاهين (كل {MS.mesh_spacing('top'):.0f} مم)",
+                 "القطاعات المحتاجة إضافي": f"{n_add} من {len(rows)}"}
+    m.note("الإضافي بيتحط بين أسياخ الشبكة في نفس الطبقة. الإضافي السفلي: 0.70 L في منتصف البحر. "
+           "الإضافي العلوي: 0.33 L من محور العمود على كل ناحية (شريحة العمود) — وشريحة الوسط نفس الطول.")
+    m.note("الشبكة السفلية بتتوصل فوق الأعمدة (منطقة ضغط) والعلوية في منتصف البحر (منطقة ضغط)، بطول وصلة ≥ Ld "
+           "حسب بند 4-2-5 — وكل الوصلات متبادلة (staggered) مش في قطاع واحد.")
+    m.note("أسياخ تكامل الهيكل (structural integrity): سيخين على الأقل من الشبكة السفلية يعدّوا جوه قلب كل عمود في الاتجاهين.")
+    m.data["table"] = rows
+    return m
+
+
+
 floor_results = {}
 for code, title, lvl, sdl, ll, hb, ha in FLOORS:
     r = design_flat_slab_floor(GX, GY, h=SLAB_T, SDL=sdl, LL=ll, fcu=FCU, fy=FY, col=(500, 500),
@@ -113,6 +179,7 @@ for code, title, lvl, sdl, ll, hb, ha in FLOORS:
                "(مصممة تحت)، ومفيش تسليح جوه منطقة الفتحة. للتأكيد النهائي حلل السقف ده بـ SAFE.")
     floor_results[code] = r
     reports.append(r)
+    reports.append(mesh_report(code, title, lvl, r))
     frames = []
     for f in r.data["frames"]:
         frames.append({**f, "sections": [{k: (v if not hasattr(v, "item") else v.item()) for k, v in s.items()}
@@ -319,7 +386,7 @@ x_hi = strips[1]["x0"] - GAP          # قبل SF2
 B_e = math.floor((x_hi - x_lo) * 20) / 20
 L_e = math.ceil(1.1 * Pe_ / Q_ALLOW / B_e * 20) / 20
 re_ = design_isolated_footing(1800, 1800, round(Pe_ * qD_ratio, 1), round(Pe_ * (1 - qD_ratio), 1),
-                              Q_ALLOW, fcu=FCU, fy=FY, B=B_e * 1000, Lf=L_e * 1000, cover=75,
+                              Q_ALLOW, fcu=FCU, fy=FY, B=B_e * 1000, Lf=L_e * 1000, h=500, cover=75,
                               title=f"قاعدة بئر الأسانسير SF3 {B_e:.2f}×{L_e:.2f} م (حفرة 1.20 م تحت أرضية البدروم)")
 re_.note("العرض محدود بالمسافة بين الشريطتين SF1 وSF2. بطن الحفرة أوطى من باقي القواعد بـ 1.20 م: "
          "الحفر والتربة تحتها لازم تتراجع، وحوائط الحفرة 20 سم بتتصمم كحوائط ساندة صغيرة.")
@@ -443,16 +510,32 @@ for k, (key, members) in enumerate(types.items(), 1):
     for m in members:
         footings[m]["type"] = f"F{k}"
 
-# --- السملات
-tb1_w = P.LOAD_D * (W_wall_m + P.GAMMA_RC * 0.30 * 0.70)
-tb1 = design_beam(300, 700, FCU, FY, Mu_pos=tb1_w * 5.7 ** 2 / 10, Mu_neg=tb1_w * 5.7 ** 2 / 10, Qu=0.6 * tb1_w * 5.7,
-                  fy_st=FY_ST, title="سملة محيطية TB1 30x70 — تحت الحائط الساند (بحر 5.70 م)")
+# --- السملات (كلها 30x60)
+TB_B, TB_H = 300, 600
+Pu_col_max = max(r_["Pu"] for c_ in cols.values() for r_ in c_["rows"] if r_["storey"] == "BSMT")
+tb1_w = P.LOAD_D * (W_wall_m + P.GAMMA_RC * TB_B / 1000 * TB_H / 1000)
+tb1 = design_beam(TB_B, TB_H, FCU, FY, Mu_pos=tb1_w * 5.7 ** 2 / 10, Mu_neg=tb1_w * 5.7 ** 2 / 10, Qu=0.6 * tb1_w * 5.7,
+                  fy_st=FY_ST, title="سملة محيطية TB1 30x60 — تحت الحائط الساند (بحر 5.70 م)")
 tb1.note("حمل الحائط الساند + وزن السملة، بمعاملات wL²/10. السملة كمان بتربط القواعد وبتشيل رد فعل الحائط الأفقي.")
-tb2_w = P.LOAD_D * P.GAMMA_RC * 0.25 * 0.60 + P.LOAD_D * 0.15 * P.GAMMA_RC * 1.0
-tb2 = design_beam(250, 600, FCU, FY, Mu_pos=tb2_w * 5.7 ** 2 / 10, Mu_neg=tb2_w * 5.7 ** 2 / 10, Qu=0.6 * tb2_w * 5.7,
-                  fy_st=FY_ST, title="سملة داخلية TB2 25x60 — ربط القواعد (بحر 5.70 م)")
-tb2.note("السملات الداخلية للربط: تتصمم كمان لقوة محورية 10% من أكبر حمل عمود متصل (حوالي 280 kN شد/ضغط) — "
-         "التسليح الطولي المختار (≥ 4Ø16) بيغطيها: 0.1×2800 kN ÷ (400/1.15) ≈ 805 mm².")
+tb2_w = P.LOAD_D * P.GAMMA_RC * TB_B / 1000 * TB_H / 1000 + P.LOAD_D * 0.15 * P.GAMMA_RC * 1.0
+tb2 = design_beam(TB_B, TB_H, FCU, FY, Mu_pos=tb2_w * 5.7 ** 2 / 10, Mu_neg=tb2_w * 5.7 ** 2 / 10, Qu=0.6 * tb2_w * 5.7,
+                  fy_st=FY_ST, title="سملة داخلية TB2 30x60 — ربط القواعد (بحر 5.70 م)")
+TB_BARS = (3, 16)  # كل وش (علوي وسفلي) — أقل حاجة للسملات
+for tb in (tb1, tb2):
+    Nu = tb.step("قوة الربط المحورية (شد/ضغط)", "10% من أكبر حمل عمود متصل", f"0.10×{Pu_col_max:.0f}",
+                 0.10 * Pu_col_max, "kN")
+    As_N = tb.step("تسليح الشد المحوري المطلوب (كل القطاع)", "Nu/(fy/γs)", f"{Nu:.0f}e3/({FY}/1.15)",
+                   Nu * 1e3 / P.fyd(FY), "mm²")
+    As_flex = float(str(tb.results.get("positive.As_design_mm2", 0)))
+    d = TB_BARS[1]
+    n = max(TB_BARS[0], math.ceil(As_flex / (math.pi * d * d / 4)), math.ceil((As_N + As_flex / 2) / 2 / (math.pi * d * d / 4)))
+    As_face = n * math.pi * d * d / 4
+    tb.data["bars"] = (n, d)
+    tb.check("التسليح المختار كل وش ≥ المطلوب للانحناء", As_face, As_flex, "mm²", None, "≥")
+    tb.check("مجموع التسليح الطولي ≥ المطلوب للشد المحوري + نص الانحناء", 2 * As_face, As_N + As_flex / 2, "mm²", None, "≥")
+    tb.results["التسليح المعتمد للتنفيذ"] = f"{n}Ø{d} علوي + {n}Ø{d} سفلي + 2Ø12 جانبي (كل وش) — كانات {tb.results.get('shear.stirrups')}"
+    tb.note("القوة المحورية 10% من حمل العمود هي قيمة الممارسة المعتادة لسملات الربط (مش من نص الكود في المرجع) — تتراجع.")
+tb1.note("السملة 30x60 مع حديد جانبي 2Ø12 كل وش لأن العمق 60 سم.")
 foot_reports += [tb1, tb2]
 reports.extend(foot_reports)
 
@@ -463,9 +546,11 @@ summary["foundation"] = {"level": FOUND_LVL, "q_allow": Q_ALLOW, "footings": foo
                                                                                     s_["rep"].items()}} for s_ in strips],
                          "tb1": {k: str(v) for k, v in tb1.results.items()},
                          "tb2": {k: str(v) for k, v in tb2.results.items()},
+                         "tb_size": [TB_B, TB_H], "tb1_bars": list(tb1.data["bars"]), "tb2_bars": list(tb2.data["bars"]),
                          "ok": all(r.ok for r in foot_reports)}
 
 # ============================================================== التقرير
+summary["mesh"] = {f: {"n": MS.MESH[f][0], "dia": MS.MESH[f][1], "As": MS.mesh_as(f)} for f in MS.MESH}
 summary["ok_all"] = all(r.ok for r in reports)
 summary["failing"] = [r.title for r in reports if not r.ok]
 
@@ -478,23 +563,79 @@ def _default(o):
 
 (OUT / "design_data.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1, default=_default), encoding="utf-8")
 
+def md_table(hdr, rows):
+    return "\n".join(["| " + " | ".join(hdr) + " |", "|" + "---|" * len(hdr)] +
+                     ["| " + " | ".join(str(c) for c in r_) + " |" for r_ in rows])
+
+
+def report_md(r_):
+    md = r_.to_markdown()
+    if "table" in r_.data:
+        tbl = ("## جدول التسليح لكل قطاع (لكل متر عرض)\n\n"
+               "الإطار = اتجاه الأسياخ ومحور الإطار. As,req من تحليل الإطار المكافئ بعد التوزيع على الشرائح.\n\n" +
+               md_table(["الإطار", "البحر: الطول m", "القطاع", "الشريحة", "الوش", "M الإطار kN·m", "As,req mm²/m",
+                         "الشبكة", "الإضافي", "المنفذ mm²/m", "✓"], r_.data["table"]) + "\n\n")
+        md = md.replace("\n---\n_الحسابات", "\n" + tbl + "---\n_الحسابات", 1)
+    return md
+
+
+SHEETS = [("VIL-ST-ZZ-101", "مسقط المحاور والأعمدة"), ("VIL-ST-B1-102", "مسقط الأساسات والسملات"),
+          ("VIL-ST-GF-103/104", "سقف البدروم +1.50 — سفلي/علوي"), ("VIL-ST-01-105/106", "سقف الأرضي +4.70 — سفلي/علوي"),
+          ("VIL-ST-TYP-107/108", "سقف الأول والثاني +7.90/+11.10 — سفلي/علوي"),
+          ("VIL-ST-RF-109/110", "سقف الثالث (السطح) +14.30 — سفلي/علوي"), ("VIL-ST-ZZ-401", "تفاصيل نموذجية"),
+          ("VIL-ST-ZZ-501", "جدول الأعمدة وجدول القواعد")]
+n_ok = sum(r.ok for r in reports)
 head = [f"# مذكرة الحسابات الإنشائية — {PROJECT}", "",
-        "**الكود:** ECP 203-2020 (كل العناصر). **المواد:** fcu = 25 N/mm²، fy = 400 N/mm²، كانات 240. "
-        f"**التربة:** جهد صافي مسموح {Q_ALLOW} kN/m² (1.5 kg/cm² — من المالك، يتأكد من تقرير التربة)، والتأسيس عند {FOUND_LVL:+.2f}.", "",
-        "## الفروض العامة", "",
-        f"- النظام الإنشائي: فلات سلاب {SLAB_T} مم على شبكة أعمدة {len(GX)}×{len(GY)}، وقواعد منفصلة مربوطة بسملات، "
-        "وقواعد شريطية تحت حوائط قلب السلم/الأسانسير (20 سم)، وحوائط ساندة 25 سم للبدروم.",
-        f"- {LOAD_NOTE}",
-        "- التحليل: إطار مكافئ (الباب 6 صفحة 256) في الاتجاهين بكل ترتيبات الحمل الحي، وأعمدة مقيدة (القلب بيمنع الحركة الجانبية).",
-        "- **مش متغطي (لازم يتعمل قبل الاعتماد):** التحليل الجانبي للزلازل والرياح (كود 201 مش في المرجع)، الترخيم، "
-        "السلم الدائري (تحليل حلزوني)، وتفاصيل التسليح الإنشائية النهائية.", "",
-        "## الملخص", ""]
-head.append("| العنصر | الحكم |")
-head.append("|---|---|")
-for r in reports:
-    head.append(f"| {r.title} | {'✓' if r.ok else '✗'} |")
-head.append("")
-body = "\n\n".join(r.to_markdown() for r in reports)
+        "**شركة الحبيب للهندسة والمقاولات — القسم الإنشائي** | رقم المذكرة: VIL-ST-CALC | المراجعة: R00 | الغرض: للمراجعة", "",
+        "## 1. بيانات المشروع", "",
+        md_table(["البند", "القيمة"], [
+            ("المشروع", PROJECT), ("الاستخدام", "فيلا سكنية: بدروم + أرضي + 3 أدوار + سطح وغرفة ماكينة"),
+            ("الشبكة", f"{len(GX)} محاور X ({', '.join(AX_X)}) × {len(GY)} محاور Y ({', '.join(AX_Y)}) — "
+                       f"{GX[-1]:.2f} × {GY[-1]:.2f} م"),
+            ("المناسيب", " / ".join(f"{t_} {l_:+.2f}" for _, t_, l_, *_ in FLOORS)),
+            ("النظام الإنشائي", f"بلاطات مسطحة (Flat Slab) {SLAB_T} مم على أعمدة، قلب خرساني للسلم والأسانسير، "
+                                "قواعد منفصلة مربوطة بسملات 30x60، وحوائط ساندة للبدروم"),
+            ("الكود الحاكم", "الكود المصري لتصميم وتنفيذ المنشآت الخرسانية ECP 203-2020 (حالات الحدود القصوى)")]), "",
+        "## 2. المواد والغطاء الخرساني", "",
+        md_table(["البند", "القيمة"], [
+            ("الخرسانة", f"fcu = {FCU} N/mm² (مكعب 28 يوم) — γc = 1.5"),
+            ("الحديد الرئيسي", f"fy = {FY} N/mm² عالي المقاومة ذو نتوءات — γs = 1.15"),
+            ("الكانات", f"fy = {FY_ST} N/mm² طري"),
+            ("الغطاء", f"البلاطات {COVER} مم — الأعمدة 25 مم — الحوائط 30 مم — القواعد والسملات 75 مم"),
+            ("التربة", f"جهد صافي مسموح {Q_ALLOW} kN/m² (1.5 kg/cm²) — منسوب التأسيس {FOUND_LVL:+.2f} — "
+                       "من المالك، لازم يتأكد بتقرير أبحاث التربة")]), "",
+        "## 3. الأحمال", "",
+        md_table(["السقف", "المنسوب", "وزن ذاتي kN/m²", "أحمال ميتة إضافية kN/m²", "حي kN/m²", "qu = 1.4D + 1.6L"], [
+            (t_, f"{l_:+.2f}", f"{P.GAMMA_RC * SLAB_T / 1000:.2f}", sd, ll,
+             f"{float(floor_results[c_].data['qu']):.2f}") for c_, t_, l_, sd, ll, *_ in FLOORS]), "",
+        f"- {LOAD_NOTE}", f"- حمل التصميم: U = 1.4 D + 1.6 L ({P.REF_LOADS}).", "",
+        "## 4. منهجية التحليل والتصميم", "",
+        "- البلاطات: طريقة الإطار المكافئ (الباب 6) في الاتجاهين، بكل ترتيبات الحمل الحي، وتوزيع العزوم على شريحة العمود "
+        "وشريحة الوسط. الأعمدة مقيدة جانبياً (القلب الخرساني بيمنع الحركة).",
+        "- القص الثاقب حول كل عمود، والأعمدة بأحمال متراكمة من فوق لتحت مع عزوم الإطار.",
+        "- القواعد: منفصلة بأبعاد متعدلة لمنع التداخل، وقاعدة مشتركة CF1، وقواعد شريطية تحت حوائط القلب.",
+        "- كل معادلة ومعامل في المذكرة مكتوب جنبه البند والصفحة من الكود؛ والقيم اللي ماتراجعتش على نص الكود الأصلي معلّمة ⚠️.", "",
+        "## 5. نظام تسليح البلاطات", "",
+        md_table(["الطبقة", "التسليح", "المساحة mm²/m", "ملاحظة"], [
+            ("الشبكة السفلية", f"{MS.mesh_txt('bottom')} في الاتجاهين (كل {MS.mesh_spacing('bottom'):.0f} مم)",
+             f"{MS.mesh_as('bottom'):.0f}", "كاملة على كل البلاطة"),
+            ("الشبكة العلوية", f"{MS.mesh_txt('top')} في الاتجاهين (كل {MS.mesh_spacing('top'):.0f} مم)",
+             f"{MS.mesh_as('top'):.0f}", "كاملة على كل البلاطة"),
+            ("إضافي سفلي", "بين أسياخ الشبكة حيث As,req > الشبكة", "حسب الجدول", "0.70 L في منتصف البحر"),
+            ("إضافي علوي", "بين أسياخ الشبكة حيث As,req > الشبكة", "حسب الجدول", "0.33 L من محور العمود كل ناحية"),
+            ("الكابولي الأمامي", f"علوي إضافي {MS.add_bars(float(str(rc.results.get('top')).split('(')[1].split(' ')[0]), 'top')[0] or '—'}",
+             "", "يمتد 1.5 × طول الكابولي داخل البلاطة")]), "",
+        "التفاصيل لكل إطار وقطاع في بنود «تسليح البلاطة» تحت.", "",
+        "## 6. اللوحات المرتبطة", "", md_table(["رقم اللوحة", "العنوان"], SHEETS), "",
+        f"## 7. ملخص النتائج ({n_ok} من {len(reports)} عنصر آمن)", "",
+        md_table(["#", "العنصر", "الحكم"], [(k + 1, r.title, "آمن ✓" if r.ok else "✗ راجع") for k, r in enumerate(reports)]), "",
+        "## 8. حدود المذكرة (لازم تتعمل قبل الاعتماد)", "",
+        "- التحليل الجانبي للزلازل والرياح (الكود 201 مش في المرجع) — القلب والأعمدة متصممين للأحمال الرأسية بس.",
+        "- فحص الترخيم طويل المدى للبلاطات والكابولي.",
+        "- السلم الدائري (تحليل حلزوني) والكمرة المنحنية B5.",
+        "- تأكيد جهد التربة ومنسوب المياه الجوفية بتقرير أبحاث التربة.", "",
+        "## 9. الحسابات التفصيلية", ""]
+body = "\n\n".join(report_md(r) for r in reports)
 (OUT / "calc_report.md").write_text("\n".join(head) + "\n\n" + body, encoding="utf-8")
 print("OK" if summary["ok_all"] else "FAILING:", *summary["failing"], sep="\n - ")
 for t_ in ftypes:

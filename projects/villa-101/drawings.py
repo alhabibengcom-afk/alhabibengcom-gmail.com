@@ -204,21 +204,11 @@ GEN_NOTES = [
 ]
 
 
-MESH_DIA, MESH_N = 10, 5                       # الشبكة الأساسية: 5Ø10/م علوي وسفلي في الاتجاهين
-MESH_AS = MESH_N * math.pi * MESH_DIA ** 2 / 4   # 392.7 mm²/m
-MESH_TXT = f"{MESH_N}Ø{MESH_DIA}/m"
+import mesh as MS  # noqa: E402  (lib/mesh.py — نفس الشبكة اللي في مذكرة الحسابات)
 
 
-def add_bars(req):
-    """الحديد الإضافي فوق الشبكة (بين أسياخها) لتغطية المساحة المطلوبة، أو None."""
-    extra = req - MESH_AS
-    if extra <= 1:
-        return None
-    for n in (5, 10):
-        for d in (10, 12, 14, 16, 18):
-            if n * math.pi * d * d / 4 >= extra:
-                return f"+{n}Ø{d}/m"
-    return "+10Ø20/m"
+def add_bars(req, face):
+    return MS.add_bars(req, face)[0]
 
 
 def floor_data(code):
@@ -259,7 +249,7 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
                 s.rect(GX[1], y - 150, GX[2], y + 150, "ST-BEAM", dashed=True)
                 s.text((GX[1] + GX[2]) / 2, y + (H(3.5) if nm == "B4" else -H(3.5)), f"{nm} 30x60", 2.5)
         s.text(cx, cy + r + H(9), "B5 25x50 كمرة حافة منحنية حول الفتحة", 2.2)
-    s.text((BX0 + BX1) / 2, BY1 + H(9), f"شبكة {'سفلية' if face == 'bottom' else 'علوية'} كاملة {MESH_TXT} في الاتجاهين"
+    s.text((BX0 + BX1) / 2, BY1 + H(9), f"شبكة {'سفلية' if face == 'bottom' else 'علوية'} كاملة {MS.mesh_txt(face)} في الاتجاهين"
            " + الإضافي الموضح", 4.0)
     # النصوص لكل إطار
     for fr in f["frames"]:
@@ -273,8 +263,8 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
             a, b = along[j], along[j + 1]
             L = b - a
             cs, ms = sec["cs"], sec["ms"]
-            cs_txt = add_bars(cs["As_mm2_m"]) if cs else None
-            ms_txt = add_bars(ms["As_mm2_m"]) if ms else None
+            cs_txt = add_bars(cs["As_mm2_m"], face) if cs else None
+            ms_txt = add_bars(ms["As_mm2_m"], face) if ms else None
             if face == "bottom":
                 pos = (a + b) / 2
                 x0b, x1b = a + 0.15 * L, b - 0.15 * L
@@ -307,10 +297,11 @@ def slab_sheet(code, face, no, level_txt, arch_code, void=False):
             i, j = map(int, key.split(","))
             s.text(GX[i] - H(2), GY[j] - H(9), f"qup/qcup={p['ratio']:.2f}", 1.8, layer="ST-TEXT",
                    align=TextEntityAlignment.MIDDLE_RIGHT)
-        cant = add_bars(float(D["cantilever"]["top"].split("(")[1].split(" ")[0]))
+        cant = add_bars(float(D["cantilever"]["top"].split("(")[1].split(" ")[0]), "top")
         s.text((BX0 + BX1) / 2, -CANT / 2, f"علوي إضافي للكابولي {cant or '—'} عمودي على المحور A — يمتد 1.5×طول الكابولي داخل البلاطة",
                2.5)
-    legend = [f"البلاطة {T} مم — شبكة سفلية كاملة {MESH_TXT} + شبكة علوية كاملة {MESH_TXT} في الاتجاهين.",
+    legend = [f"البلاطة {T} مم — شبكة سفلية كاملة {MS.mesh_txt('bottom')} + شبكة علوية كاملة {MS.mesh_txt('top')} في الاتجاهين.",
+              "الغطاء الخرساني 20 مم — كراسي حديد Ø12 كل 1.0 م لحمل الشبكة العلوية (تفصيلة 3 لوحة VIL-ST-ZZ-401).",
               "المرسوم = حديد إضافي فوق الشبكة (بين أسياخها) في المكان الموضح بس — CS شريحة العمود، MS شريحة الوسط.",
               "لو مفيش إضافي مرسوم في منطقة، الشبكة لوحدها كفاية.",
               ("الإضافي العلوي فوق الأعمدة يمتد 0.33 من البحر من محور العمود على كل ناحية." if face == "top"
@@ -339,6 +330,11 @@ def grid_sheet():
     return s.finish(((BX0 + BX1) / 2, (BY0 + BY1) / 2 - H(18)), 0)
 
 
+def tbtxt(F, k):
+    n, d = F[f"{k}_bars"]
+    return f"{n}Ø{d} علوي + {n}Ø{d} سفلي + 2Ø12 جانبي، كانات Ø8@200"
+
+
 def foundation_sheet():
     F = D["foundation"]
     s = Sheet(f"{PROJECT_CODE}-ST-B1-102", "لوحة الأساسات (قواعد منفصلة + سملات) والحوائط الساندة", "البدروم")
@@ -351,11 +347,11 @@ def foundation_sheet():
     s.rect(BX0 - 25, BY0 - 25, BX1 + 25, BY1 + 25, "ST-BEAM")
     s.rect(BX0 + 275, BY0 + 275, BX1 - 275, BY1 - 275, "ST-BEAM")
     for x in GX[1:-1]:
-        s.rect(x - 125, GY[0], x + 125, GY[-1], "ST-BEAM")
+        s.rect(x - 150, GY[0], x + 150, GY[-1], "ST-BEAM")
     for y in GY[1:-1]:
-        s.rect(GX[0], y - 125, GX[-1], y + 125, "ST-BEAM")
-    s.text((GX[0] + GX[1]) / 2, GY[1] + H(4), "TB2 25x60", 2.2)
-    s.text((GX[1] + GX[2]) / 2, BY0 - H(5), "TB1 30x70 (تحت الحائط الساند)", 2.2)
+        s.rect(GX[0], y - 150, GX[-1], y + 150, "ST-BEAM")
+    s.text((GX[0] + GX[1]) / 2, GY[1] + H(4), "TB2 30x60", 2.2)
+    s.text((GX[1] + GX[2]) / 2, BY0 - H(5), "TB1 30x60 (تحت الحائط الساند)", 2.2)
     # القواعد
     for n_, f in F["footings"].items():
         x, y, B, L = f["x"] * 1000, f["y"] * 1000, f["B"] * 1000, f["L"] * 1000
@@ -374,7 +370,9 @@ def foundation_sheet():
              "SF1/SF2: قواعد شريطية تحت حوائط القلب — SF2 لا مركزية لجوه. SF3: قاعدة حفرة الأسانسير.",
              "CF1: قاعدة مشتركة للعمودين CC2 + CD2 (المنفصلة كانت هتتداخل).",
              "أرضية البدروم: بلاطة على الأرض 15 سم بشبكة 5Ø10/م وش واحد فوق ردم مدكوك وبولي إيثيلين.",
-             "الحائط الساند RW1 25 سم قاعد على السملة المحيطية TB1."] + GEN_NOTES
+             "الحائط الساند RW1 25 سم قاعد على السملة المحيطية TB1.",
+             f"السملات كلها 30x60 سم: TB1 {tbtxt(F, 'tb1')} — TB2 {tbtxt(F, 'tb2')} (قطاعات في لوحة VIL-ST-ZZ-401).",
+             "منسوب ظهر السملات = ظهر القواعد؛ السملة بتدخل جوه القاعدة بطول تماسك كامل."] + GEN_NOTES
     s.notes(BX1 + H(80), BY1 + H(10), notes, 2.2)
     return s.finish(((BX0 + BX1) / 2, (BY0 + BY1) / 2 - H(18)), 0)
 
@@ -435,14 +433,14 @@ def details_sheet():
     # قطاع الحائط الساند
     x, y = 0, 0
     s.rect(x, y, x + 250, y + 3300, "ST-WALL")
-    s.rect(x - 25, y - 700, x + 275, y, "ST-BEAM")
+    s.rect(x - 25, y - 600, x + 275, y, "ST-BEAM")
     s.rect(x + 275, y - 150, x + 2500, y, "ST-SLAB")
-    s.text(x + 300, y - 700 + H(2), "TB1 30x70", 2.2, align=TextEntityAlignment.MIDDLE_LEFT)
+    s.text(x + 300, y - 600 + H(2), "TB1 30x60", 2.2, align=TextEntityAlignment.MIDDLE_LEFT)
     s.rect(x - 900, y + 3300 - 240, x + 1500, y + 3300, "ST-SLAB")
     rw = D["retaining_wall"]["results"]
     s.text(x + H(25), y + 1800, f"RW1 25 سم\nداخلي: {rw.get('bottom', '').split(' (')[0]}\nخارجي: {rw.get('top', '').split(' (')[0]}"
            "\nأفقي: 6Ø10/م كل وش", 2.5, align=TextEntityAlignment.MIDDLE_LEFT)
-    s.text(x + 300, y - 700 - H(6), "قطاع في الحائط الساند والسملة المحيطية", 3.5)
+    s.text(x + 300, y - 600 - H(6), "تفصيلة 1: قطاع في الحائط الساند والسملة المحيطية", 3.5)
     s.line(x - 2500, y + 1500, x, y + 1500, "GN-LEVEL")
     s.text(x - 2500, y + 1500 + H(3), "±0.00 أرض طبيعية", 2.2, align=TextEntityAlignment.MIDDLE_LEFT)
     # قطاع الكابولي
@@ -451,8 +449,9 @@ def details_sheet():
     s.rect(x2 + 4000, y + 2000 - 300, x2 + 4400, y + 2000 + T + 300, "ST-COL", hatch=True)
     ct = D["cantilever"]["top"].split(" (")[0]
     s.line(x2 + 150, y + 2000 + T - 40, x2 + 4000 + 3300, y + 2000 + T - 40, "ST-RFT")
-    s.text(x2 + 2000, y + 2000 + T + H(6), f"تسليح علوي {ct} — يمتد 3.4 م داخل البلاطة", 2.5)
-    s.text(x2 + 2000, y + 2000 - H(22), f"قطاع في البروز الأمامي (كابولي {D['cant_front']:.2f} م، بلاطة {T} مم)", 3.5)
+    s.text(x2 + 2000, y + 2000 + T + H(6), f"علوي: شبكة {MS.mesh_txt('top')} + إضافي "
+           f"{add_bars(float(D['cantilever']['top'].split('(')[1].split(' ')[0]), 'top') or '—'} (= {ct}) — يمتد 3.4 م داخل البلاطة", 2.5)
+    s.text(x2 + 2000, y + 2000 - H(22), f"تفصيلة 2: قطاع في البروز الأمامي (كابولي {D['cant_front']:.2f} م، بلاطة {T} مم)", 3.5)
     # قطاع فلات سلاب عند عمود
     x3 = 18000
     s.rect(x3, y + 2000, x3 + 6000, y + 2000 + T, "ST-SLAB")
@@ -460,13 +459,62 @@ def details_sheet():
     s.line(x3 + 3000 - 1900, y + 2000 + T - 40, x3 + 3000 + 1900, y + 2000 + T - 40, "ST-RFT")
     s.line(x3 + 100, y + 2000 + 40, x3 + 5900, y + 2000 + 40, "ST-RFT")
     s.text(x3 + 3000, y + 2000 + T + H(20), "علوي شريحة العمود: 0.33 L من محور العمود", 2.5)
-    s.text(x3 + 3000, y + 2000 - H(22), "قطاع نموذجي في الفلات سلاب عند عمود", 3.5)
+    s.text(x3 + 3000, y + 2000 - H(22), "تفصيلة 4: قطاع نموذجي في الفلات سلاب عند عمود", 3.5)
+    # تفصيلة 3: قطاع في البلاطة — الشبكتين + الإضافي + الكراسي (مقياس مكبر ×4)
+    k = 4.0
+    x4, y4, w4 = 0, -6500, 4000
+    s.rect(x4, y4, x4 + w4, y4 + T * k, "ST-SLAB")
+    cb, ct = 20 * k, 20 * k
+    nb, db = MS.MESH["bottom"]
+    nt, dt = MS.MESH["top"]
+    yb, yt = y4 + cb + db * k / 2, y4 + T * k - ct - dt * k / 2
+    s.line(x4 + 60, yb + db * k, x4 + w4 - 60, yb + db * k, "ST-RFT")
+    s.line(x4 + 60, yt - dt * k, x4 + w4 - 60, yt - dt * k, "ST-RFT")
+    for i in range(int(w4 / (1000 / nb * k / 4)) + 1):
+        xx = x4 + 100 + i * (1000 / nb) * k / 4
+        if xx < x4 + w4 - 60:
+            s.msp.add_circle((xx, yb), db * k / 2, dxfattribs={"layer": "ST-RFT"})
+    for i in range(int(w4 / (1000 / nt * k / 4)) + 1):
+        xx = x4 + 100 + i * (1000 / nt) * k / 4
+        if xx < x4 + w4 - 60:
+            s.msp.add_circle((xx, yt), dt * k / 2, dxfattribs={"layer": "ST-RFT"})
+    # كرسي
+    cx_ = x4 + w4 * 0.55
+    s.line(cx_ - 150, yb + db * k * 1.5, cx_, yt - dt * k * 1.5, "ST-RFT")
+    s.line(cx_, yt - dt * k * 1.5, cx_ + 150, yb + db * k * 1.5, "ST-RFT")
+    s.text(x4 + w4 + H(4), yt, f"شبكة علوية {MS.mesh_txt('top')} في الاتجاهين", 2.4, align=TextEntityAlignment.MIDDLE_LEFT)
+    s.text(x4 + w4 + H(4), yb, f"شبكة سفلية {MS.mesh_txt('bottom')} في الاتجاهين", 2.4, align=TextEntityAlignment.MIDDLE_LEFT)
+    s.text(x4 + w4 + H(4), (yb + yt) / 2, "كرسي Ø12 كل 1.0 م في الاتجاهين", 2.4, align=TextEntityAlignment.MIDDLE_LEFT)
+    s.text(x4 + w4 / 2, y4 - H(6), f"تفصيلة 3: قطاع في البلاطة {T} مم (مكبر) — غطاء 20 مم تحت وفوق — "
+           "الإضافي بيتحط بين أسياخ الشبكة في نفس الطبقة", 3.0)
+    # تفصيلة 5: قطاعات السملات 30x60
+    F = D["foundation"]
+    for k_, (nm, key) in enumerate((("TB1", "tb1"), ("TB2", "tb2"))):
+        sc = 4.0
+        bx, by = 13000 + k_ * 4500, -7200
+        bw_, bh_ = 300 * sc / 2, 600 * sc / 2
+        s.rect(bx, by, bx + bw_, by + bh_, "ST-BEAM")
+        c_ = 75 * sc / 2
+        s.rect(bx + c_, by + c_, bx + bw_ - c_, by + bh_ - c_, "ST-RFT")
+        n_, d_ = F[f"{key}_bars"]
+        for row_y in (by + c_ + 30, by + bh_ - c_ - 30):
+            for i in range(n_):
+                xx = bx + c_ + 30 + i * (bw_ - 2 * c_ - 60) / max(n_ - 1, 1)
+                s.msp.add_circle((xx, row_y), d_ * sc / 4, dxfattribs={"layer": "ST-RFT"})
+        for side in (bx + c_ + 30, bx + bw_ - c_ - 30):
+            s.msp.add_circle((side, by + bh_ / 2), 12 * sc / 4, dxfattribs={"layer": "ST-RFT"})
+        s.text(bx + bw_ + H(3), by + bh_ - c_, f"{n_}Ø{d_} علوي", 2.3, align=TextEntityAlignment.MIDDLE_LEFT)
+        s.text(bx + bw_ + H(3), by + bh_ / 2, "2Ø12 جانبي", 2.3, align=TextEntityAlignment.MIDDLE_LEFT)
+        s.text(bx + bw_ + H(3), by + c_, f"{n_}Ø{d_} سفلي", 2.3, align=TextEntityAlignment.MIDDLE_LEFT)
+        s.text(bx + bw_ + H(3), by + bh_ / 2 - H(5), "كانات Ø8@200 مقفولة", 2.3, align=TextEntityAlignment.MIDDLE_LEFT)
+        s.text(bx + bw_ / 2, by - H(5), f"{nm} 30x60", 3.0)
+    s.text(15200, -7200 - H(13), "تفصيلة 5: قطاعات السملات (غطاء 75 مم)", 3.5)
     s.notes(x3 + 6000 + H(110), y + 3300, [
         "السلم الرئيسي: بلاطة مائلة 16 سم — التسليح في مذكرة الحسابات (سلم طولي بحر 3.0 م).",
         "السلم الدائري (الأرضي → الأول): يحتاج تحليل حلزوني منفصل — مش متصمم في الإصدار ده.",
         "سقف غرفة الماكينة +17.50: بلاطة مصمتة 15 سم على حوائط القلب.",
         "الكمرات B1/B2/B3 حول فتحة السلم في سقف الأرضي: 30x60 ساقطة."] + GEN_NOTES, 2.2)
-    return s.finish(((x3 + 6000) / 2 - 1500, y + 1500), 0)
+    return s.finish(((x3 + 6000) / 2 - 1500, y - 1800), 0)
 
 
 def render(paths):

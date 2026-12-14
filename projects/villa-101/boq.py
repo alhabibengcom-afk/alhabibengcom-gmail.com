@@ -6,8 +6,11 @@
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import mesh as MS  # noqa: E402
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
@@ -68,9 +71,20 @@ conc.append(("قواعد منفصلة + شريطية + مشتركة", "م³", ro
 steel.append(("القواعد — تسليح سفلي (وعلوي للمشتركة)", round(fs_ * LAP), "شامل الجنشات تقريباً (+0.6 م لكل سيخ)"))
 perim_ = 2 * (W + Hb)
 tb2_len = (len(GX) - 2) * (GY[-1] - GY[0]) + (len(GY) - 2) * (GX[-1] - GX[0])
-v_tb = perim_ * 0.30 * 0.70 + tb2_len * 0.70 * 0.25 * 0.60
-conc.append(("سملات TB1 30x70 محيطية + TB2 25x60 داخلية", "م³", round(v_tb, 2), "الداخلية بعد خصم ~30% جوه القواعد"))
-steel.append(("السملات", round(v_tb * 120), "تقديري 120 كجم/م³"))
+tb2_net = tb2_len * 0.70
+v_tb = perim_ * 0.30 * 0.60 + tb2_net * 0.30 * 0.60
+conc.append(("سملات 30x60: TB1 محيطية + TB2 داخلية", "م³", round(v_tb, 2), "الداخلية بعد خصم ~30% جوه القواعد"))
+
+
+def tb_kg(key, length):
+    n, d = F[f"{key}_bars"]
+    long_ = (2 * n * d * d + 4 * 144) / 162.2 * (length + 1.2)          # + تماسك جوه القواعد
+    stir = length / 0.20 * 2 * (0.15 + 0.45 + 0.10) * 0.395           # كانات Ø8@200
+    return long_ + stir
+
+
+steel.append(("السملات 30x60 — طولي + جانبي + كانات", round((tb_kg("tb1", perim_) + tb_kg("tb2", tb2_net)) * LAP),
+              f"TB1 {F['tb1_bars'][0]}Ø{F['tb1_bars'][1]} كل وش، TB2 {F['tb2_bars'][0]}Ø{F['tb2_bars'][1]} كل وش، 2Ø12 جانبي، Ø8@200"))
 conc.append(("بلاطة أرضية البدروم 15 سم (على الأرض)", "م³", round(W * Hb * 0.15, 2), "fcu 25"))
 steel.append(("بلاطة أرضية البدروم — 5Ø10/م اتجاهين وش واحد", round(2 * 393 * W * Hb * STEEL * LAP), ""))
 
@@ -108,8 +122,7 @@ for f in D["floors"]:
     area = area_body + area_cant - (void_area() if f["code"] == "01" else 0)
     v = area * T
     s_total_conc += v
-    mesh_as = 5 * math.pi * 100 / 4                    # 5Ø10/m
-    kg = 4 * mesh_as * area * STEEL                     # شبكتين × اتجاهين
+    kg = 2 * (MS.mesh_as("bottom") + MS.mesh_as("top")) * area * STEEL  # شبكتين × اتجاهين
     for fr in f["frames"]:
         along = GX if fr["direction"] == "x" else GY
         for s in fr["sections"]:
@@ -117,10 +130,10 @@ for f in D["floors"]:
             ln = 0.70 * L if s["face"] == "bottom" else 0.33 * L
             for strip, w in (("cs", s["cs_width"]), ("ms", s["ms_width"])):
                 if s.get(strip):
-                    kg += max(s[strip]["As_mm2_m"] - mesh_as, 0) * w * ln * STEEL
-    kg += max(mm2(D["cantilever"]["top"]) - mesh_as, 0) * W * 0.8 * (D["cant_front"] * 2.5) * STEEL
+                    kg += MS.add_bars(s[strip]["As_mm2_m"], s["face"])[1] * w * ln * STEEL
+    kg += MS.add_bars(mm2(D["cantilever"]["top"]), "top")[1] * W * 0.8 * (D["cant_front"] * 2.5) * STEEL
     conc.append((f"بلاطة فلات سلاب {D['slab_t']} مم — {f['title']}", "م³", round(v, 2), f"مساحة ≈ {area:.0f} م²"))
-    steel.append((f"بلاطة — {f['title']}", round(kg * LAP), "شبكة 5Ø10/م علوي وسفلي كاملة + إضافي"))
+    steel.append((f"بلاطة — {f['title']}", round(kg * LAP), f"شبكة سفلية {MS.mesh_txt('bottom')} + علوية {MS.mesh_txt('top')} كاملة + إضافي"))
 conc.append(("سقف غرفة الماكينة 15 سم (+17.50)", "م³", round((cx1 - cx0) * (cy1 - cy0) * 0.15, 2), ""))
 steel.append(("سقف غرفة الماكينة", round((cx1 - cx0) * (cy1 - cy0) * 0.15 * 90), "تقديري 90 كجم/م³"))
 
@@ -187,7 +200,7 @@ sheet(ws3, ["البند", "القيمة", "ملاحظات"], [
     ("مسطح المباني (م²)", round(5 * (area_body + area_cant), 0), "5 أسقف"),
     ("معدل الخرسانة (م³/م² مباني)", round(total_c / (5 * (area_body + area_cant)), 3), ""),
     ("ملاحظة", "حصر تقديري من مرحلة التصميم", "الحصر النهائي من لوحات التنفيذ وجداول تشكيل الحديد (BBS)"),
-    ("حديد البلاطات", "شبكة كاملة علوي وسفلي", "5Ø10/م في الاتجاهين علوي وسفلي + حديد إضافي حسب التصميم"),
+    ("حديد البلاطات", "شبكة كاملة علوي وسفلي", f"سفلي {MS.mesh_txt('bottom')} + علوي {MS.mesh_txt('top')} في الاتجاهين + حديد إضافي حسب التصميم"),
 ], [40, 22, 55])
 wb.move_sheet("ملخص", offset=-2)
 wb.save(OUT / "VIL-ST-BOQ.xlsx")
