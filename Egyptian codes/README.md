@@ -58,6 +58,38 @@ python3 -m ecp203 examples/pt_section.json -o reports/pt_section.md     # ACI 31
 ```
 ملف المدخلات ممكن يكون عنصر واحد أو قائمة عناصر. الأمر بيرجع كود خروج 1 لو فيه أي تحقق فاشل.
 
+### HTTP API (backend)
+```bash
+cd "Egyptian codes"
+pip install -r requirements.txt
+uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+التوثيق التفاعلي على `/docs`.
+
+| المسار | الوظيفة |
+|---|---|
+| `GET /health` | حالة الخدمة |
+| `GET /elements` | كل أنواع العناصر ومدخلات كل نوع |
+| `GET /elements/{type}` | مدخلات نوع واحد ومثال جاهز |
+| `POST /design/{type}` | تصميم عنصر واحد، والـ body هو المدخلات |
+| `POST /design` | نفس صيغة ملفات `examples/`: عنصر فيه `"type"` أو قائمة عناصر |
+
+الرد JSON فيه `ok` و`results` و`checks` و`steps` (بالمعادلة والتعويض والمرجع) و`unverified_refs`. ضيف `?format=markdown` عشان يرجع التقرير نص Markdown.
+
+```bash
+curl -X POST localhost:8000/design/beam -H 'Content-Type: application/json' \
+  -d '{"b":250,"h":600,"fcu":30,"fy":400,"Mu_pos":180,"Mu_neg":220,"Qu":210}'
+```
+
+متغيرات البيئة: `API_KEY` (لو اتحدد، طلبات التصميم لازم تبعت الهيدر `X-API-Key`)، `CORS_ORIGINS` (مواقع مسموح لها مفصولة بفواصل)، `MAX_ITEMS` (أقصى عدد عناصر في الطلب، الافتراضي 50). **على سيرفر مفتوح للنت حدد `API_KEY` وشغّله ورا HTTPS.**
+
+بـ Docker:
+```bash
+cd "Egyptian codes"
+docker build -t structural-api .
+docker run -d -p 8000:8000 -e API_KEY=غيّرها --restart unless-stopped structural-api
+```
+
 ### من Python
 ```python
 from ecp203 import design_beam, design_column, design_isolated_footing

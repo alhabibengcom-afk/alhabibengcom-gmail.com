@@ -9,3 +9,4 @@
 - بعد أي تعديل شغّل: `python3 -m pytest -q tests`.
 - التقارير الناتجة في `reports/` ومدخلات المشاريع في `inputs/`.
 - الـ Agent المخصص: `.claude/agents/ecp203-structural-analyst.md` في جذر المستودع.
+- الـ HTTP API في `api/` (FastAPI): `uvicorn api.main:app`. أي نوع عنصر جديد يتضاف في `FUNCS` (`ecp203/__main__.py` أو `ACI_FUNCS` في `api/registry.py`) وبيظهر في الـ API تلقائي.
