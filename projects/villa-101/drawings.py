@@ -24,7 +24,19 @@ logging.disable(logging.WARNING)
 OUT = HERE / "out"
 (OUT / "dxf").mkdir(parents=True, exist_ok=True)
 (OUT / "png").mkdir(parents=True, exist_ok=True)
-TEMPLATE = next(Path("/root/.claude/skills/synced").glob("*/alhabeeb-cad-standards/assets/AH-template.dxf"))
+def _find_template():
+    """قالب المكتب AH-template.dxf: من AH_TEMPLATE لو متحدد، وإلا من مهارة alhabeeb-cad-standards أياً كان مكانها."""
+    import os
+    if os.environ.get("AH_TEMPLATE"):
+        return Path(os.environ["AH_TEMPLATE"])
+    for root in (Path.home() / ".claude" / "skills", Path.home() / ".claude" / "plugins"):
+        hit = next(root.glob("**/alhabeeb-cad-standards/assets/AH-template.dxf"), None) if root.exists() else None
+        if hit:
+            return hit
+    sys.exit("AH-template.dxf مش موجود: حدّد مكانه بـ AH_TEMPLATE=/path/to/AH-template.dxf")
+
+
+TEMPLATE = _find_template()
 
 D = json.loads((OUT / "design_data.json").read_text(encoding="utf-8"))
 ARCH = json.loads((OUT / "arch_underlay.json").read_text(encoding="utf-8"))

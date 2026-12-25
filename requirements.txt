@@ -1,0 +1,7 @@
+ezdxf==1.4.5
+matplotlib
+openpyxl
+arabic-reshaper
+six
+python-docx
+pytest
